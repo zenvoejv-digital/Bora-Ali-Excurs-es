@@ -71,10 +71,13 @@ function onOpen() {
     .addItem('Buscar reserva (código, nome ou CPF)', 'buscarReserva')
     .addItem('Ir para a aba de busca', 'abrirAbaBusca')
     .addSeparator()
-    .addItem('Atualizar painel de clientes', 'atualizarClientes')
+    .addSubMenu(SpreadsheetApp.getUi().createMenu('Painel dos gestores (restrito)')
+      .addItem('Atualizar e abrir o painel', 'abrirPainelGestores')
+      .addItem('Dar acesso a um gestor (e-mail)', 'darAcessoGestor')
+      .addItem('Ver quem tem acesso', 'verAcessoGestores')
+      .addItem('Atualizar o painel sozinho todo dia', 'ativarAtualizacaoDiaria'))
     .addItem('Ficha do cliente (histórico completo)', 'fichaCliente')
     .addItem('Aniversariantes do mês (desconto)', 'atualizarAniversariantes')
-    .addItem('Atualizar o painel sozinho todo dia', 'ativarAtualizacaoDiaria')
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Agenda do site')
       .addItem('Enviar fotos de uma viagem', 'enviarFotosViagem')
@@ -424,8 +427,11 @@ function atualizarClientes(silencioso) {
   var cab = ['Nome completo', 'CPF', 'E-mail', 'Telefone', 'Cidade', 'Reservas', 'Canceladas', 'Total gasto', 'Primeira reserva',
     'Última reserva', 'Dias sem reservar', 'Último destino', 'Destinos já feitos', 'Perfil', 'Risco de perda', 'Viagem recomendada',
     'Aceita novidades', 'Ação'];
-  var sh = ss.getSheetByName(ABA_CLIENTES) || ss.insertSheet(ABA_CLIENTES, 1);
+  // o painel fica num arquivo separado, só dos gestores
+  var pg = planilhaGestores_(true);
+  var sh = pg.getSheetByName(ABA_CLIENTES) || pg.insertSheet(ABA_CLIENTES);
   sh.clear(); sh.clearConditionalFormatRules();
+  var velha = ss.getSheetByName(ABA_CLIENTES); if (velha) ss.deleteSheet(velha); // versão antiga, aberta a todos
   sh.getRange('A1').setValue('Painel de clientes').setFontSize(16).setFontWeight('bold').setFontColor('#0A4D8C');
   sh.getRange('A2').setValue('Atualizado em ' + Utilities.formatDate(hoje, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm') +
     ' · Ativos: ' + resumo['Ativo'] + ' · Novos: ' + resumo['Novo'] + ' · Atenção: ' + resumo['Atenção'] +
@@ -444,7 +450,11 @@ function atualizarClientes(silencioso) {
   sh.setFrozenRows(4); sh.setFrozenColumns(1);
   sh.setColumnWidths(1, cab.length, 140); sh.setColumnWidth(1, 220); sh.setColumnWidth(13, 260); sh.setColumnWidth(14, 220); sh.setColumnWidth(16, 260);
   if (saida.length) sh.getRange(4, 1, saida.length + 1, cab.length).createFilter();
-  if (silencioso !== true) { ss.setActiveSheet(sh); SpreadsheetApp.getActive().toast('Painel de clientes atualizado: ' + saida.length + ' clientes.', 'Bora Ali', 5); }
+  sh.setTabColor('#0A4D8C');
+  montarInativos_(pg, saida, hoje);
+  montarLeiaGestores_(pg, hoje, resumo, saida.length);
+  if (silencioso !== true) SpreadsheetApp.getActive().toast('Painel dos gestores atualizado: ' + saida.length + ' clientes.', 'Bora Ali', 5);
+  return pg;
 }
 
 // escolhe a próxima viagem para o perfil: categoria preferida, destino que ainda não fez;
@@ -513,7 +523,7 @@ function fichaCliente() {
 function ativarAtualizacaoDiaria() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'atualizarClientesDiario') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('atualizarClientesDiario').timeBased().everyDays(1).atHour(6).create();
-  SpreadsheetApp.getUi().alert('Pronto! O painel de clientes e a aba de aniversariantes do mês vão se atualizar sozinhos todo dia, por volta das 6h.');
+  SpreadsheetApp.getUi().alert('Pronto! O painel dos gestores (clientes e inativos) e a aba de aniversariantes do mês vão se atualizar sozinhos todo dia, por volta das 6h.');
 }
 function atualizarClientesDiario() { atualizarClientes(true); try { atualizarAniversariantes(true); } catch (e) { /* segue */ } }
 
@@ -1067,6 +1077,22 @@ function confirmarReserva_(sh, codigo, status) {
     '\nO horário de embarque chega por aqui antes da viagem. Qualquer dúvida, é só chamar!';
   var url = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(texto);
   sh.getRange(linhaC, COL_CONFIRMA).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Enviar confirmação no WhatsApp').setLinkUrl(url).build());
+  try { mostrarNaBusca_(codigo, c, status); } catch (e) { /* a confirmação já foi feita */ }
+}
+
+// Sinal pago: a reserva aparece sozinha na aba Buscar, com um aviso verde em cima
+function mostrarNaBusca_(codigo, c, status) {
+  var b = criarAbaBusca_();
+  var hora = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM HH:mm');
+  b.getRange('B2').setValue(codigo);
+  b.getRange('A3').setValue('✓ ' + (status === 'Pago' ? 'Pagamento total' : 'Sinal pago') + ' às ' + hora + ': ' + codigo + ' · ' + c[7] + ' · ' + c[4] + ' (' + c[5] + ')' +
+    '  →  envie a confirmação pelo link na coluna "Confirmação ao cliente".')
+    .setFontColor('#14532D').setBackground('#E4F6EA').setFontWeight('bold');
+  b.getRange('A3:F3').setBackground('#E4F6EA');
+  // guarda os últimos sinais pagos na nota da célula, para consulta rápida
+  var nota = String(b.getRange('A3').getNote() || '').split('\n').filter(String);
+  nota.unshift(hora + ' · ' + codigo + ' · ' + c[7] + ' · ' + c[4]);
+  b.getRange('A3').setNote('Últimos sinais pagos:\n' + nota.filter(function (x) { return x.indexOf('Últimos') !== 0; }).slice(0, 15).join('\n'));
 }
 
 // ======================================================================
@@ -1535,4 +1561,135 @@ function colorirPlanilha() {
   colorirPlanilha_();
   var msg = 'Pronto! Cabeçalhos coloridos por grupo, categorias com etiqueta de cor, abas coloridas e linhas pintadas pela situação.';
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
+}
+
+
+// =====================================================================
+// PAINEL DOS GESTORES (arquivo separado, só para quem os gestores liberarem)
+// Clientes ativos, inativos há 90+ dias, risco de perda e recomendações.
+// =====================================================================
+var NOME_PAINEL_GESTORES = 'Bora Ali - Painel dos gestores (restrito)';
+var ABA_INATIVOS = 'Inativos 90+ dias';
+
+function planilhaGestores_(criar) {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('GESTORES_ID');
+  if (id) { try { return SpreadsheetApp.openById(id); } catch (e) { /* apagado ou sem acesso: cria de novo */ } }
+  if (!criar) return null;
+  var pg = SpreadsheetApp.create(NOME_PAINEL_GESTORES);
+  props.setProperty('GESTORES_ID', pg.getId());
+  // mesmo idioma e fuso da planilha de reservas (fórmulas com ";" e datas dd/mm)
+  try { pg.setSpreadsheetLocale(SpreadsheetApp.getActive().getSpreadsheetLocale() || 'pt_BR'); pg.setSpreadsheetTimeZone(Session.getScriptTimeZone()); } catch (e) {}
+  // fica na mesma pasta da planilha de reservas
+  try {
+    var arq = DriveApp.getFileById(pg.getId()), pais = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents();
+    if (pais.hasNext()) arq.moveTo(pais.next());
+  } catch (e) { /* fica no Meu Drive */ }
+  return pg;
+}
+
+function montarInativos_(pg, saida, hoje) {
+  // saida: linhas do painel de clientes (coluna 11 = dias sem reservar, 15 = risco)
+  var lista = saida.filter(function (l) { return l[10] === '' || Number(l[10]) >= DIAS_ATIVO; });
+  var ordem = { 'Em risco': 0, 'Atenção': 1, 'Perdido': 2 };
+  lista.sort(function (a, b) { return ((ordem[a[14]] == null ? 9 : ordem[a[14]]) - (ordem[b[14]] == null ? 9 : ordem[b[14]])) || (Number(a[10] || 9999) - Number(b[10] || 9999)); });
+  var cab = ['Cliente', 'Telefone', 'Cidade', 'Dias sem reservar', 'Última reserva', 'Último destino', 'Viagens feitas', 'Total gasto',
+    'Risco de perda', 'Perfil', 'Recomendação', 'Aceita novidades', 'Ação'];
+  var sh = pg.getSheetByName(ABA_INATIVOS) || pg.insertSheet(ABA_INATIVOS, 0);
+  sh.clear(); sh.clearConditionalFormatRules();
+  var f = sh.getFilter(); if (f) f.remove();
+  sh.getRange('A1').setValue('Clientes sem reservar há ' + DIAS_ATIVO + ' dias ou mais').setFontSize(16).setFontWeight('bold').setFontColor('#9A3412');
+  sh.getRange('A2').setValue('Atualizado em ' + Utilities.formatDate(hoje, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm') + ' · ' + lista.length +
+    ' clientes para reconquistar. Comece pelos "Em risco": ainda lembram da Bora Ali. O botão "Enviar recomendação" abre o WhatsApp com a mensagem pronta.')
+    .setFontColor('#33445A').setWrap(false);
+  sh.getRange(4, 1, 1, cab.length).setValues([cab]).setFontWeight('bold').setBackground('#9A3412').setFontColor('#FFFFFF').setWrap(true).setVerticalAlignment('middle');
+  sh.setRowHeight(4, 36);
+  if (lista.length) {
+    var linhas = lista.map(function (l) {
+      return [l[0], l[3], l[4], l[10], l[9], l[11], l[5], l[7], l[14], l[13], l[15], l[16], l[17]].map(function (x, j) { return j === 12 ? x : limpa_(x); });
+    });
+    sh.getRange(5, 1, linhas.length, cab.length).setValues(linhas);
+    sh.getRange(5, 5, linhas.length, 1).setNumberFormat('dd/mm/yyyy');
+    sh.getRange(5, 8, linhas.length, 1).setNumberFormat('"R$" #,##0.00');
+    var risco = sh.getRange(5, 9, linhas.length, 1), tudo = sh.getRange(5, 1, linhas.length, cab.length);
+    var cores = [['Em risco', '#FDE2D2', '#9A3412'], ['Atenção', '#FFF1CC', '#7A5300'], ['Perdido', '#ECECEC', '#55657A']];
+    var regras = cores.map(function (c) { return SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(c[0]).setBackground(c[1]).setFontColor(c[2]).setBold(true).setRanges([risco]).build(); });
+    regras.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=ISEVEN(ROW())').setBackground('#FFF8F3').setRanges([tudo]).build());
+    sh.setConditionalFormatRules(regras);
+    sh.getRange(4, 1, linhas.length + 1, cab.length).createFilter();
+  } else {
+    sh.getRange('A5').setValue('Nenhum cliente inativo por enquanto. 🎉').setFontColor('#1E5B37');
+  }
+  sh.setFrozenRows(4); sh.setFrozenColumns(1);
+  sh.setColumnWidths(1, cab.length, 130); sh.setColumnWidth(1, 220); sh.setColumnWidth(10, 220); sh.setColumnWidth(11, 260);
+  sh.setTabColor('#9A3412');
+}
+
+function montarLeiaGestores_(pg, hoje, resumo, total) {
+  var sh = pg.getSheetByName('Como usar') || pg.insertSheet('Como usar');
+  sh.clear();
+  var t = [
+    ['Painel dos gestores · ' + NOME_AGENCIA],
+    ['Este arquivo é separado da planilha de reservas e só abre para quem os gestores liberarem.'],
+    ['Atualizado em ' + Utilities.formatDate(hoje, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm') + ' · ' + total + ' clientes'],
+    [''],
+    ['Resumo: Ativos ' + (resumo['Ativo'] || 0) + ' · Novos ' + (resumo['Novo'] || 0) + ' · Atenção ' + (resumo['Atenção'] || 0) +
+      ' · Em risco ' + (resumo['Em risco'] || 0) + ' · Perdidos ' + (resumo['Perdido'] || 0)],
+    [''],
+    ['Abas'],
+    ['• ' + ABA_INATIVOS + ': quem não reserva há ' + DIAS_ATIVO + ' dias ou mais, com o risco de perda e a viagem recomendada para o perfil.'],
+    ['• ' + ABA_CLIENTES + ': todos os clientes, com histórico, total gasto e perfil.'],
+    [''],
+    ['Risco de perda'],
+    ['• Ativo/Novo: reservou nos últimos ' + DIAS_ATIVO + ' dias.'],
+    ['• Atenção: ' + (DIAS_ATIVO + 1) + ' a ' + DIAS_ATENCAO + ' dias sem reservar.'],
+    ['• Em risco: ' + (DIAS_ATENCAO + 1) + ' a ' + DIAS_RISCO + ' dias. Melhor hora para chamar.'],
+    ['• Perdido: mais de ' + DIAS_RISCO + ' dias.'],
+    [''],
+    ['Como atualizar: na planilha de reservas, menu Bora Ali › Painel dos gestores (restrito) › Atualizar e abrir o painel.'],
+    ['Para liberar um gestor: Bora Ali › Painel dos gestores (restrito) › Dar acesso a um gestor. Não compartilhe este arquivo com outras pessoas.'],
+    ['Só envie recomendação para quem marcou que aceita novidades (coluna "Aceita novidades" = Sim).']
+  ];
+  sh.getRange(1, 1, t.length, 1).setValues(t).setWrap(true);
+  sh.getRange('A1').setFontSize(18).setFontWeight('bold').setFontColor('#0A4D8C');
+  sh.getRange('A3').setFontColor('#55657A');
+  sh.getRange('A5').setFontWeight('bold').setBackground('#EEF5FC');
+  ['A7', 'A11'].forEach(function (a) { sh.getRange(a).setFontWeight('bold').setFontColor('#F47B20'); });
+  sh.setColumnWidth(1, 820);
+  sh.setTabColor('#1E8E5A');
+  // abas na ordem: Inativos, Clientes, Como usar; apaga a "Página1" vazia do arquivo novo
+  pg.getSheets().forEach(function (x) { if (/^(Página|Sheet|Planilha)1$/.test(x.getName()) && x.getLastRow() === 0 && pg.getSheets().length > 1) pg.deleteSheet(x); });
+  var ina = pg.getSheetByName(ABA_INATIVOS); if (ina) { pg.setActiveSheet(ina); pg.moveActiveSheet(1); }
+}
+
+function abrirPainelGestores() {
+  var pg = atualizarClientes(true) || planilhaGestores_(true);
+  var url = pg.getUrl();
+  var html = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">' +
+    '<p>Painel atualizado: clientes inativos há ' + DIAS_ATIVO + '+ dias, risco de perda e recomendações.</p>' +
+    '<p><a href="' + url + '" target="_blank" style="display:inline-block;background:#0A4D8C;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Abrir o painel dos gestores</a></p>' +
+    '<p style="color:#55657A;font-size:12px">O painel é um arquivo separado. Só abre para quem tiver acesso liberado.</p></div>';
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(440).setHeight(200), 'Painel dos gestores');
+}
+
+function darAcessoGestor() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Dar acesso a um gestor', 'E-mail do gestor (conta Google). Ele poderá ver e editar o painel dos gestores:', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var email = String(r.getResponseText()).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { ui.alert('E-mail inválido.'); return; }
+  var pg = planilhaGestores_(true);
+  DriveApp.getFileById(pg.getId()).addEditor(email);
+  ui.alert('Pronto! ' + email + ' agora tem acesso ao painel dos gestores. O Google manda um e-mail com o link para ele.');
+}
+
+function verAcessoGestores() {
+  var pg = planilhaGestores_(false);
+  if (!pg) { SpreadsheetApp.getUi().alert('O painel ainda não foi criado. Use "Atualizar e abrir o painel".'); return; }
+  var f = DriveApp.getFileById(pg.getId());
+  var dono = f.getOwner() ? f.getOwner().getEmail() : '';
+  var lista = [dono + ' (dono)'].concat(f.getEditors().map(function (u) { return u.getEmail(); }).filter(function (e) { return e !== dono; }))
+    .concat(f.getViewers().map(function (u) { return u.getEmail() + ' (só ver)'; }));
+  var publico = f.getSharingAccess() !== DriveApp.Access.PRIVATE;
+  SpreadsheetApp.getUi().alert('Quem tem acesso ao painel dos gestores:\n\n' + lista.join('\n') +
+    (publico ? '\n\nAtenção: o arquivo está compartilhado por link. Para deixar só com os gestores, abra o arquivo › Compartilhar › Acesso geral › Restrito.' : '\n\nCompartilhamento por link: desligado (restrito). ✓'));
 }
