@@ -63,6 +63,21 @@ var AGENDA_EXTRAS = [
 var CATEGORIAS_AGENDA = ['fds', 'praia', 'parques', 'natureza', 'passeios'];
 var PASTA_FOTOS = 'Bora Ali - Fotos do site';
 
+// Fórmulas: escritas com vírgula; em planilhas em português (e outros idiomas com vírgula decimal)
+// o Google exige ponto e vírgula entre os argumentos. Converte fora das aspas.
+function fx_(f, ss) {
+  var loc = '';
+  try { loc = String((ss || SpreadsheetApp.getActive()).getSpreadsheetLocale() || ''); } catch (e) { loc = 'pt_BR'; }
+  if (/^(en|ja|zh|ko|th|he|iw|hi|ms|tl|fil)(_|$)/i.test(loc)) return f;
+  var out = '', aspas = false;
+  for (var i = 0; i < f.length; i++) {
+    var ch = f.charAt(i);
+    if (ch === '"') aspas = !aspas;
+    out += (!aspas && ch === ',') ? ';' : ch;
+  }
+  return out;
+}
+
 // ---------- menu ----------
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Bora Ali')
@@ -153,15 +168,16 @@ function criarAbaBusca_() {
 }
 // a fórmula que mostra o resultado fica em A5; se alguém apagar, ela volta sozinha
 function garantirFormulaBusca_(b) {
-  if (String(b.getRange('A5').getFormula() || '').indexOf('FILTER(') >= 0) return;
+  var atual = String(b.getRange('A5').getFormula() || '');
+  if (atual.indexOf('FILTER(') >= 0 && b.getRange('A5').getDisplayValue() !== '#ERROR!') return;
   var col = ABA_RESERVAS + '!';
   var txt = 'TRIM(B2)', dig = 'REGEXREPLACE(B2&"","\\D","")';
   b.getRange('A5:A').clearContent();
-  b.getRange('A5').setFormula(
+  b.getRange('A5').setFormula(fx_(
     '=IF(' + txt + '="","",IFERROR(FILTER(' + col + 'A2:AQ,' +
     '(ISNUMBER(SEARCH(' + txt + ',' + col + 'B2:B&" "&' + col + 'H2:H&" "&' + col + 'J2:J&" "&' + col + 'M2:M)))+' +
     '((LEN(' + dig + ')>=4)*ISNUMBER(SEARCH(' + dig + ',REGEXREPLACE(' + col + 'J2:J&" "&' + col + 'M2:M,"\\D",""))))),' +
-    '"Nada encontrado. Confira o código ou tente parte do nome."))');
+    '"Nada encontrado. Confira o código ou tente parte do nome."))'));
   b.getRange('A5:A').setNumberFormat('dd/mm/yyyy hh:mm');
   b.getRange('A5').setNote('Não apague: esta célula mostra o resultado da busca.');
 }
@@ -340,7 +356,7 @@ function mensagensPosViagem() {
     var msg = 'Oi, ' + primeiro + '! Aqui é da ' + NOME_AGENCIA + '. Obrigado por viajar com a gente para ' + v.destino + '! 🧡' +
       (LINK_AVALIACAO ? ' Se puder, deixa sua avaliação, ajuda muito: ' + LINK_AVALIACAO : '') + ' Bora para a próxima?';
     var tel = '55' + String(l[12]).replace(/\D/g, '');
-    out.push([l[7], l[12], '=HYPERLINK("https://wa.me/' + tel + '?text=' + encodeURIComponent(msg) + '";"Abrir WhatsApp")']);
+    out.push([l[7], l[12], fx_('=HYPERLINK("https://wa.me/' + tel + '?text=' + encodeURIComponent(msg) + '","Abrir WhatsApp")')]);
   });
   sh.getRange(1, 1, out.length, 3).setValues(out);
   sh.getRange(1, 1, 1, 3).setFontWeight('bold').setBackground('#F47B20');
@@ -425,7 +441,7 @@ function atualizarClientes(silencioso) {
       Object.keys(c.destinos).join(', '), perfil.join(' · '), risco,
       rec ? rec.destino + ' — ' + rec.data + ' (' + brl_(rec.valor) + ')' : '—',
       c.novidades || 'Não informado',
-      podeEnviar ? '=HYPERLINK("https://wa.me/55' + tel + '?text=' + encodeURIComponent(msg) + '";"Enviar recomendação")' : (!proprio ? 'Falar com o contratante' : c.novidades === 'Sim' ? '—' : 'Sem autorização')
+      podeEnviar ? fx_('=HYPERLINK("https://wa.me/55' + tel + '?text=' + encodeURIComponent(msg) + '","Enviar recomendação")') : (!proprio ? 'Falar com o contratante' : c.novidades === 'Sim' ? '—' : 'Sem autorização')
     ]);
   });
   var ordem = { 'Em risco': 0, 'Atenção': 1, 'Perdido': 2, 'Novo': 3, 'Ativo': 4 };
@@ -1285,17 +1301,17 @@ function prepararAbaAgenda_(a) {
   // contas: reservadas e restantes (fórmula única no cabeçalho, vale para todas as linhas)
   var A = colLetra_(m.id), V = colLetra_(m.vagas), R = colLetra_(m.reservadas);
   a.getRange(2, m.reservadas, linhas, 2).clearContent();
-  a.getRange(1, m.reservadas).setFormula('={"reservadas";ARRAYFORMULA(IF(' + A + '2:' + A + '="","",COUNTIFS(' + ABA_RESERVAS + '!D:D,' + A + '2:' + A +
-    ',' + ABA_RESERVAS + '!C:C,"<>Cancelada",' + ABA_RESERVAS + '!C:C,"<>Prazo vencido")))}');
-  a.getRange(1, m.restantes).setFormula('={"restantes";ARRAYFORMULA(IF((' + A + '2:' + A + '="")+(' + V + '2:' + V + '=""),"",' + V + '2:' + V + '-' + R + '2:' + R + '))}');
+  a.getRange(1, m.reservadas).setFormula(fx_('={"reservadas";ARRAYFORMULA(IF(' + A + '2:' + A + '="","",COUNTIFS(' + ABA_RESERVAS + '!D:D,' + A + '2:' + A +
+    ',' + ABA_RESERVAS + '!C:C,"<>Cancelada",' + ABA_RESERVAS + '!C:C,"<>Prazo vencido")))}'));
+  a.getRange(1, m.restantes).setFormula(fx_('={"restantes";ARRAYFORMULA(IF((' + A + '2:' + A + '="")+(' + V + '2:' + V + '=""),"",' + V + '2:' + V + '-' + R + '2:' + R + '))}'));
   a.getProtections(SpreadsheetApp.ProtectionType.RANGE).forEach(function (p) { if (p.getDescription() === 'Contas da agenda') p.remove(); });
   a.getRange(1, m.reservadas, a.getMaxRows(), 2).protect().setDescription('Contas da agenda').setWarningOnly(true);
   // cores: esgotado, poucas vagas, viagem escondida
   var tudo = a.getRange(2, 1, linhas, ultima), RS = colLetra_(m.restantes), AT = colLetra_(m.ativo);
-  var fInat = '=$' + AT + '2="não"', fEsg = '=AND($' + RS + '2<>"",$' + RS + '2<=0)', fPoucas = '=AND($' + RS + '2<>"",$' + RS + '2<=10)';
+  var fInat = '=$' + AT + '2="não"', fEsg = fx_('=AND($' + RS + '2<>"",$' + RS + '2<=0)'), fPoucas = fx_('=AND($' + RS + '2<>"",$' + RS + '2<=10)');
   var regras = a.getConditionalFormatRules().filter(function (r) {
     var c = r.getBooleanCondition(), f = c && c.getCriteriaValues()[0];
-    return [fInat, fEsg, fPoucas].indexOf(f) < 0;
+    return [fInat, fEsg, fPoucas, '=AND($' + RS + '2<>"",$' + RS + '2<=0)', '=AND($' + RS + '2<>"",$' + RS + '2<=10)'].indexOf(f) < 0;
   });
   // categoria em "etiqueta" colorida (vem antes, para aparecer mesmo nas linhas pintadas)
   var colCat = a.getRange(2, m.categoria, linhas, 1);
