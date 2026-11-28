@@ -82,6 +82,7 @@ function onOpen() {
       .addItem('Arrumar a aba Agenda (colunas, listas e contas)', 'arrumarAbaAgenda'))
     .addItem('Gerar lista de embarque', 'gerarListaEmbarque')
     .addItem('Aplicar cores por situação', 'aplicarCoresStatus')
+    .addItem('Cores e organização da planilha', 'colorirPlanilha')
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Menores de idade')
       .addItem('Gerar/atualizar autorização (linhas selecionadas)', 'gerarAutorizacaoSelecionada')
       .addItem('Conferir menores em todas as reservas', 'atualizarMenores')
@@ -122,6 +123,7 @@ function configurarPlanilha() {
   }
   prepararAbaAgenda_(a);
   criarAbaBusca_();
+  colorirPlanilha_();
   var msg = 'Pronto! Abas "Buscar", "Reservas" e "Agenda" criadas. Agora publique como App da Web (veja o LEIA-ME).';
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); } // pelo editor não há janela: a mensagem vai para o registro
 }
@@ -1212,7 +1214,13 @@ function prepararAbaAgenda_(a) {
   m = mapaAgenda_(a);
   var ultima = a.getLastColumn();
   a.setFrozenRows(1);
-  a.getRange(1, 1, 1, ultima).setFontWeight('bold').setBackground('#F47B20').setFontColor('#06284D').setWrap(true);
+  a.getRange(1, 1, 1, ultima).setFontWeight('bold').setBackground('#F47B20').setFontColor('#06284D').setWrap(true).setVerticalAlignment('middle');
+  // grupos de colunas com cores diferentes, para achar tudo mais rápido
+  [[['valor', 'vagas'], '#1E8E5A'], [['local', 'embarques'], '#0F7C8C'], [['gratis', 'valoresCrianca', 'avisoCrianca'], '#BE185D'],
+   [['foto1', 'foto2', 'foto3', 'foto4', 'foto5', 'descricao'], '#5B3FA0']].forEach(function (g) {
+    g[0].forEach(function (k) { if (m[k]) a.getRange(1, m[k]).setBackground(g[1]).setFontColor('#FFFFFF'); });
+  });
+  a.setRowHeight(1, 42);
   AGENDA_EXTRAS.forEach(function (c) {
     var cel = a.getRange(1, m[c.k]);
     if (c.nota) cel.setNote(c.nota);
@@ -1255,6 +1263,16 @@ function prepararAbaAgenda_(a) {
   var regras = a.getConditionalFormatRules().filter(function (r) {
     var c = r.getBooleanCondition(), f = c && c.getCriteriaValues()[0];
     return [fInat, fEsg, fPoucas].indexOf(f) < 0;
+  });
+  // categoria em "etiqueta" colorida (vem antes, para aparecer mesmo nas linhas pintadas)
+  var colCat = a.getRange(2, m.categoria, linhas, 1);
+  regras = regras.filter(function (r) {
+    var c = r.getBooleanCondition();
+    return !(c && c.getCriteriaType() === SpreadsheetApp.BooleanCriteria.TEXT_EQ && CATEGORIAS_AGENDA.indexOf(String(c.getCriteriaValues()[0])) >= 0);
+  });
+  Object.keys(CORES_CATEGORIA).forEach(function (k) {
+    regras.unshift(SpreadsheetApp.newConditionalFormatRule().whenTextEqualTo(k).setBackground(CORES_CATEGORIA[k][0])
+      .setFontColor(CORES_CATEGORIA[k][1]).setBold(true).setRanges([colCat]).build());
   });
   regras.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(fInat).setBackground('#E6E6E6').setFontColor('#7A7A7A').setRanges([tudo]).build());
   regras.push(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied(fEsg).setBackground('#FDE2E1').setRanges([tudo]).build());
@@ -1458,3 +1476,63 @@ var HTML_FOTOS_ = '<!DOCTYPE html><html><head><base target="_top"><style>' +
   '.withFailureHandler(function(e){msg.className="erro";msg.textContent="Não deu certo: "+e.message;b.disabled=false;})' +
   '.salvarFotosViagem(sel.value,prontos.map(function(x){return{b64:x.b64,tipo:x.tipo}}),document.getElementById("trocar").checked);};' +
   '</script></body></html>';
+
+
+// =====================================================================
+// CORES E ORGANIZAÇÃO: cabeçalhos por grupo, abas coloridas, formatos
+// =====================================================================
+var CORES_CATEGORIA = {
+  fds: ['#EDE4FB', '#4C2A8A'], praia: ['#DCEFFD', '#0A4D8C'], parques: ['#D9F3E4', '#14532D'],
+  natureza: ['#E6F2D3', '#3F6212'], passeios: ['#FFE6D1', '#9A3412']
+};
+// grupos de colunas da aba Reservas (nº da 1ª e da última coluna)
+var GRUPOS_RESERVAS = [
+  [1, 3, '#06284D', 'Reserva'], [4, 7, '#0A4D8C', 'Viagem'], [8, 12, '#1E8E5A', 'Passageiro'],
+  [13, 16, '#0F7C8C', 'Contato e embarque'], [17, 19, '#B42318', 'Emergência e saúde'],
+  [20, 23, '#5B3FA0', 'Pagamento'], [24, 26, '#55657A', 'Outros'], [27, 27, '#5B3FA0', 'Pagamento'],
+  [28, 38, '#C2560C', 'Menor de idade'], [39, 42, '#14532D', 'Sinal e confirmação'], [43, 43, '#BE185D', 'Aniversário']
+];
+var CORES_ABAS = { 'Buscar': '#1E8E5A', 'Reservas': '#0A4D8C', 'Agenda': '#F47B20', 'Clientes': '#5B3FA0', 'Aniversariantes': '#BE185D' };
+
+function colorirPlanilha_() {
+  var ss = SpreadsheetApp.getActive();
+  var r = ss.getSheetByName(ABA_RESERVAS);
+  if (r) {
+    GRUPOS_RESERVAS.forEach(function (g) {
+      r.getRange(1, g[0], 1, g[1] - g[0] + 1).setBackground(g[2]).setFontColor('#FFFFFF').setFontWeight('bold')
+        .setWrap(true).setVerticalAlignment('middle').setNote(null);
+      r.getRange(1, g[0]).setNote('Grupo: ' + g[3]);
+    });
+    r.setRowHeight(1, 42);
+    r.setFrozenColumns(3);
+    var n = Math.max(r.getMaxRows() - 1, 1);
+    r.getRange(2, 1, n, 1).setNumberFormat('dd/mm/yyyy hh:mm');
+    r.getRange(2, 2, n, 1).setFontWeight('bold').setFontColor('#0A4D8C');
+    [22, 23, 27].forEach(function (c) { r.getRange(2, c, n, 1).setNumberFormat('"R$ "#,##0.00'); });
+    r.getRange(2, COL_PRAZO, n, 1).setNumberFormat('dd/mm/yyyy hh:mm');
+    r.getRange(2, COL_PAGOEM, n, 1).setNumberFormat('dd/mm/yyyy hh:mm');
+    // linha separando cada reserva: borda azul em cima de cada contratante
+    var regras = r.getConditionalFormatRules().filter(function (x) {
+      var c = x.getBooleanCondition(); return !(c && c.getCriteriaValues()[0] === '=$G2="Contratante"');
+    });
+    regras.unshift(SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$G2="Contratante"').setBold(true)
+      .setRanges([r.getRange(2, 8, n, 1)]).build());
+    r.setConditionalFormatRules(regras);
+  }
+  var b = ss.getSheetByName(ABA_BUSCA);
+  if (b) b.getRange(1, 1, 1, Math.max(1, b.getLastColumn())).setBackground('#1E8E5A').setFontColor('#FFFFFF').setFontWeight('bold');
+  ss.getSheets().forEach(function (sh) {
+    var nome = sh.getName(), cor = CORES_ABAS[nome];
+    if (!cor && /^Embarque|^Lista|^Pós|^Pos/.test(nome)) cor = '#0F7C8C';
+    if (cor) sh.setTabColor(cor);
+  });
+}
+function colorirPlanilha() {
+  var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA);
+  if (a) prepararAbaAgenda_(a);
+  var r = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  if (r) aplicarCoresStatus_(r);
+  colorirPlanilha_();
+  var msg = 'Pronto! Cabeçalhos coloridos por grupo, categorias com etiqueta de cor, abas coloridas e linhas pintadas pela situação.';
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
+}

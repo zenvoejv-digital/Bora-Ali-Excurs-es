@@ -852,6 +852,9 @@
     booking.querySelector('[role="dialog"]').scrollTop = 0;
     $('bk-done-title').focus();
     iniciaSinal({ codigo: codigo, destino: v.destino, sinal: sinal, prazo: prazoSinal, link: DEMO ? '#demo' : '', status: 'Aguardando sinal' });
+    guardaNoCarrinho({ codigo: codigo, destino: v.destino, data: v.data, dia: v.dia, pax: pax, total: total(), sinal: sinal,
+      forma: nomes[pagamento] + (pagamento === 'credito' ? ' ' + parcelas + 'x' : ''), prazo: prazoSinal.toISOString(), link: DEMO ? '' : '',
+      status: 'Aguardando sinal', wa: numero, nome: String(f.nome || '').trim().split(/\s+/)[0], criadaEm: new Date().toISOString() });
   });
 
   // ---------- SINAL: prazo do link de pagamento, contador e confirmação automática ----------
@@ -910,6 +913,7 @@
     if (novo.link) sinalAtual.link = novo.link;
     if (novo.prazo && !isNaN(novo.prazo)) sinalAtual.prazo = novo.prazo;
     if (novo.status) sinalAtual.status = novo.status;
+    mudaNoCarrinho(sinalAtual.codigo, { status: sinalAtual.status, link: sinalAtual.link === '#demo' ? '' : sinalAtual.link, prazo: sinalAtual.prazo.toISOString() });
     pintaSinal();
   }
   function iniciaSinal(st) {
@@ -955,6 +959,137 @@
     consultaStatus(st, function (d) { if (d.status) st.status = d.status; if (d.link) st.link = d.link; pinta(); });
     $('sinal-banner-fechar').addEventListener('click', function () { ban.hidden = true; clearInterval(t); });
   })();
+
+  // ---------- CARRINHO: as reservas feitas neste aparelho ----------
+  var CHAVE_CARRINHO = DEMO ? 'boraMinhasReservasDemo' : 'boraMinhasReservas';
+  var carrinho = $('carrinho'), carTimer = null, carPoll = null, carVolta = null;
+  function lerCarrinho() { try { var l = JSON.parse(localStorage.getItem(CHAVE_CARRINHO) || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function salvaCarrinho(l) { try { localStorage.setItem(CHAVE_CARRINHO, JSON.stringify(l.slice(0, 12))); } catch (e) {} contaCarrinho(); }
+  function guardaNoCarrinho(r) { salvaCarrinho([r].concat(lerCarrinho().filter(function (x) { return x.codigo !== r.codigo; }))); }
+  function mudaNoCarrinho(codigo, novo) {
+    var l = lerCarrinho(), mudou = false;
+    l.forEach(function (r) {
+      if (r.codigo !== codigo) return;
+      if (novo.status && novo.status !== r.status) { r.status = novo.status; mudou = true; }
+      if (novo.link && novo.link !== r.link) { r.link = novo.link; mudou = true; }
+      if (novo.prazo && novo.prazo !== r.prazo) { r.prazo = novo.prazo; mudou = true; }
+    });
+    if (mudou) { salvaCarrinho(l); if (!carrinho.hidden) pintaCarrinho(); }
+  }
+  function situacao(r) {
+    var resta = new Date(r.prazo) - Date.now();
+    if (r.status === 'Pago') return 'pago';
+    if (r.status === 'Sinal pago') return 'sinal';
+    if (r.status === 'Cancelada') return 'cancelada';
+    if (r.status === 'Prazo vencido' || !(resta > 0)) return 'vencido';
+    return 'aguardando';
+  }
+  var ROTULO_SIT = { aguardando: 'Aguardando sinal', sinal: 'Sinal pago · vaga garantida', pago: 'Pago', vencido: 'Prazo encerrado', cancelada: 'Cancelada' };
+  function contaCarrinho() {
+    var l = lerCarrinho(), abertas = l.filter(function (r) { return situacao(r) === 'aguardando'; }).length;
+    $('cart-n').hidden = !l.length;
+    $('cart-n').textContent = l.length;
+    $('cart-n').classList.toggle('pendente', abertas > 0);
+    $('cart-btn').setAttribute('aria-label', 'Minhas reservas' + (l.length ? ': ' + l.length + (l.length === 1 ? ' reserva' : ' reservas') + (abertas ? ', ' + abertas + ' aguardando o sinal' : '') : ''));
+  }
+  function waDe(r, texto) { return 'https://wa.me/' + (r.wa || NUMEROS[0]) + '?text=' + encodeURIComponent(texto); }
+  function pintaCarrinho() {
+    var l = lerCarrinho(), temPix = !!String(PIX.chave || '').trim();
+    if (!l.length) {
+      $('car-lista').innerHTML = '<div class="car-vazio"><svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"></path><circle cx="10" cy="20" r="1.4"></circle><circle cx="17" cy="20" r="1.4"></circle></svg>' +
+        '<strong>Você ainda não fez reservas neste aparelho.</strong><span>Escolha um destino e reserve em poucos minutos.</span></div>';
+      return;
+    }
+    $('car-lista').innerHTML = l.map(function (r, i) {
+      var sit = situacao(r), prazo = new Date(r.prazo);
+      var acoes = '';
+      if (sit === 'aguardando') {
+        if (r.link) acoes += '<a class="car-btn principal" href="' + esc(r.link) + '" target="_blank" rel="noopener">Pagar o sinal pelo link</a>';
+        if (temPix) acoes += '<button type="button" class="car-btn' + (r.link ? '' : ' principal') + '" data-car-pix="' + i + '">Copiar Pix do sinal (' + brl(r.sinal) + ')</button>';
+        acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! Paguei o sinal da reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + '). Segue o comprovante.')) + '" target="_blank" rel="noopener">Já paguei: enviar comprovante</a>';
+      } else if (sit === 'vencido') {
+        acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! O prazo do sinal da reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + ') encerrou. Ainda tem vaga?')) + '" target="_blank" rel="noopener">Falar com a Bora Ali</a>' +
+          '<button type="button" class="car-btn leve" data-car-tirar="' + i + '">Tirar da lista</button>';
+      } else if (sit === 'cancelada') {
+        acoes += '<button type="button" class="car-btn leve" data-car-tirar="' + i + '">Tirar da lista</button>';
+      } else {
+        acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! Tenho a reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + '). Gostaria de falar sobre ela.')) + '" target="_blank" rel="noopener">Falar sobre a reserva</a>';
+      }
+      var aviso = sit === 'aguardando'
+        ? '<p class="car-prazo"><span>Pague o sinal ' + ateQuando(prazo) + '</span><strong data-car-cont="' + i + '">' + contador(prazo - Date.now()) + '</strong></p>'
+        : sit === 'sinal' || sit === 'pago' ? '<p class="car-ok">' + (sit === 'pago' ? 'Tudo pago. Boa viagem!' : 'Recebemos o sinal: a sua vaga está garantida. O restante é pago antes do passeio.') + '</p>'
+        : sit === 'vencido' ? '<p class="car-alerta">O prazo do sinal acabou e a vaga pode ter sido liberada. Se você já pagou, mande o comprovante.</p>' : '';
+      return '<article class="car-item' + (i === 0 ? ' ultima' : '') + '">' +
+        (i === 0 ? '<span class="car-ultima">Última reserva</span>' : '') +
+        '<div class="car-linha"><span class="car-sit ' + sit + '">' + ROTULO_SIT[sit] + '</span><span class="car-cod">' + esc(r.codigo) + '</span></div>' +
+        '<h3>' + esc(r.destino) + '</h3>' +
+        '<p class="car-meta">' + esc([r.data, r.dia].filter(Boolean).join(' · ')) + ' · ' + (r.pax === 1 ? '1 passageiro' : r.pax + ' passageiros') + (r.nome ? ' · ' + esc(r.nome) : '') + '</p>' +
+        '<div class="car-valores"><span>Total <strong>' + brl(r.total) + '</strong></span><span>Sinal <strong>' + brl(r.sinal) + '</strong></span>' + (r.forma ? '<span>' + esc(r.forma) + '</span>' : '') + '</div>' +
+        aviso + '<div class="car-acoes">' + acoes + '</div><span class="car-copiado" data-car-copiado="' + i + '" aria-live="polite"></span></article>';
+    }).join('');
+  }
+  function conferirCarrinho() {
+    lerCarrinho().forEach(function (r) {
+      var sit = situacao(r);
+      if (sit === 'aguardando' || sit === 'sinal') consultaStatus({ codigo: r.codigo }, function (d) {
+        mudaNoCarrinho(r.codigo, { status: d.status, link: d.link, prazo: d.prazo && !isNaN(d.prazo) ? d.prazo.toISOString() : '' });
+      });
+    });
+  }
+  function abrirCarrinho(origem) {
+    carVolta = origem || document.activeElement;
+    pintaCarrinho(); carrinho.hidden = false; document.body.classList.add('no-scroll');
+    conferirCarrinho();
+    clearInterval(carTimer); clearInterval(carPoll);
+    carTimer = setInterval(function () {
+      var l = lerCarrinho();
+      carrinho.querySelectorAll('[data-car-cont]').forEach(function (el) {
+        var r = l[+el.getAttribute('data-car-cont')]; if (!r) return;
+        var resta = new Date(r.prazo) - Date.now();
+        if (resta <= 0) { pintaCarrinho(); contaCarrinho(); } else el.textContent = contador(resta);
+      });
+    }, 1000);
+    carPoll = setInterval(conferirCarrinho, 15000);
+    setTimeout(function () { carrinho.querySelector('.car-x').focus(); }, 30);
+  }
+  function fecharCarrinho() {
+    carrinho.hidden = true; clearInterval(carTimer); clearInterval(carPoll);
+    if (booking.hidden && gl.hidden) document.body.classList.remove('no-scroll');
+    if (carVolta && carVolta.focus) carVolta.focus();
+  }
+  $('cart-btn').addEventListener('click', function () { abrirCarrinho(this); });
+  $('bk-ver-carrinho').addEventListener('click', function () { closeBooking(); abrirCarrinho($('cart-btn')); });
+  $('sinal-banner-ver').addEventListener('click', function () { abrirCarrinho($('cart-btn')); });
+  $('car-mais').addEventListener('click', function () {
+    fecharCarrinho(); if (!booking.hidden) closeBooking();
+    var t = $('destinos'); if (t) t.scrollIntoView({ behavior: 'smooth' });
+  });
+  carrinho.addEventListener('click', function (e) {
+    if (e.target.closest('[data-car-fechar]')) { fecharCarrinho(); return; }
+    var px = e.target.closest('[data-car-pix]');
+    if (px) {
+      var r = lerCarrinho()[+px.getAttribute('data-car-pix')]; if (!r) return;
+      var cod = pixCopiaECola(r.sinal, r.codigo), aviso = carrinho.querySelector('[data-car-copiado="' + px.getAttribute('data-car-pix') + '"]');
+      var ok = function () { aviso.textContent = 'Pix copia e cola copiado! No app do banco, escolha Pix › Copia e cola. Depois mande o comprovante.'; };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cod).then(ok, function () { aviso.textContent = cod; });
+      else aviso.textContent = cod;
+      return;
+    }
+    var tr = e.target.closest('[data-car-tirar]');
+    if (tr) { var l = lerCarrinho(); l.splice(+tr.getAttribute('data-car-tirar'), 1); salvaCarrinho(l); pintaCarrinho(); }
+  });
+  carrinho.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); fecharCarrinho(); }
+    else if (e.key === 'Tab') {
+      var foc = [].filter.call(carrinho.querySelectorAll('button, a[href]'), function (b) { return b.offsetParent; });
+      var a = foc[0], z = foc[foc.length - 1];
+      if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    }
+  });
+  contaCarrinho();
+  // ao abrir o site, confere se alguma reserva pendente já foi confirmada
+  if (lerCarrinho().some(function (r) { return situacao(r) === 'aguardando'; })) setTimeout(conferirCarrinho, 1500);
 
   $('bk-aut-list').addEventListener('click', function (e) {
     var b = e.target.closest('[data-aut]'); if (!b || !ultimaReserva) return;
