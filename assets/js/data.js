@@ -51,7 +51,7 @@ window.BORA_CONFIG = {
   linkAvaliacao: "",
 
   // SINAL: prazo para pagar o sinal de 50% (é o prazo do link de pagamento).
-  // O cliente vê um contador; com a planilha ligada ao Mercado Pago, o pagamento confirma a reserva sozinho.
+  // O cliente vê um contador e paga pelo Pix (cai direto no Bradesco). A Bora Ali confere o comprovante e muda o status para "Sinal pago".
   // Passou do prazo sem pagar, a planilha libera a vaga. Use o mesmo valor de PRAZO_SINAL_HORAS no Apps Script.
   prazoSinalHoras: 24,
 

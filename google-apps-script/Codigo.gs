@@ -15,7 +15,8 @@ var LIBERAR_VAGA_AO_VENCER = true;
 // Se quiser citar um valor na mensagem, escreva aqui (ex.: '10% de desconto'); vazio = "um desconto especial".
 var DESCONTO_ANIVERSARIO = '';
 var ABA_ANIVERSARIANTES = 'Aniversariantes';
-// O Access Token do Mercado Pago NÃO fica aqui: use o menu Bora Ali › Pagamentos › Ligar Mercado Pago (fica guardado em segredo no projeto).
+// Pagamento: Pix direto na conta Bradesco (chave CNPJ). A confirmação é feita mudando o Status para "Sinal pago".
+// (O código do Mercado Pago ficou desligado e fora do menu; só funciona se um token for guardado no projeto.)
 // Risco de perda do cliente: dias desde a última reserva
 var DIAS_ATIVO = 90;       // até 90 dias: Ativo
 var DIAS_ATENCAO = 180;    // 91 a 180: Atenção
@@ -109,9 +110,8 @@ function onOpen() {
       .addItem('Conferir menores em todas as reservas', 'atualizarMenores')
       .addItem('Refazer autorizações sozinho ao editar', 'ativarAutorizacaoAutomatica'))
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Pagamentos do sinal')
-      .addItem('Ligar Mercado Pago (link de pagamento)', 'configurarMercadoPago')
-      .addItem('Conferir pagamentos e prazos agora', 'conferirPagamentosMenu')
-      .addItem('Conferir sozinho a cada 10 minutos', 'ativarConferenciaPagamentos'))
+      .addItem('Conferir prazos agora', 'conferirPagamentosMenu')
+      .addItem('Conferir prazos sozinho a cada 10 minutos', 'ativarConferenciaPagamentos'))
     .addItem('Mensagens pós-viagem (avaliação)', 'mensagensPosViagem')
     .addToUi();
 }
@@ -1005,14 +1005,14 @@ function conferirPagamentos(silencioso) {
 }
 function conferirPagamentosMenu() {
   var r = conferirPagamentos(false);
-  SpreadsheetApp.getUi().alert((tokenMP_() ? '' : 'Mercado Pago ainda não ligado: só os prazos foram conferidos.\n\n') +
-    'Sinais pagos agora: ' + (r.pagos.join(', ') || 'nenhum') + '\nPrazos vencidos (vaga liberada): ' + (r.vencidos.join(', ') || 'nenhum'));
+  SpreadsheetApp.getUi().alert((tokenMP_() ? 'Sinais pagos agora: ' + (r.pagos.join(', ') || 'nenhum') + '\n' : '') +
+    'Prazos vencidos (vaga liberada): ' + (r.vencidos.join(', ') || 'nenhum'));
 }
 function conferirPagamentosAgendado() { conferirPagamentos(true); }
 function ativarConferenciaPagamentos() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'conferirPagamentosAgendado') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('conferirPagamentosAgendado').timeBased().everyMinutes(10).create();
-  SpreadsheetApp.getUi().alert('Pronto! A cada 10 minutos a planilha confere os pagamentos no Mercado Pago e libera as vagas com prazo vencido.');
+  SpreadsheetApp.getUi().alert('Pronto! A cada 10 minutos a planilha confere os prazos do sinal e libera as vagas das reservas com prazo vencido.');
 }
 function configurarMercadoPago() {
   var ui = SpreadsheetApp.getUi();

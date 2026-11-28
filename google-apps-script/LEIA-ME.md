@@ -40,7 +40,7 @@ Use **Implantar › Gerenciar implantações › editar (lápis) › Versão: No
 - **Agenda:** cada linha é uma viagem. Veja a seção *Agenda do site (editada pelos gestores)* abaixo.
 - **Buscar uma reserva (quando o cliente mandar o código):**
   - **Aba Buscar** (a primeira da planilha): digite na célula laranja o **código** (ex.: `BA-K3F9Q2`), parte do **nome**, o **CPF** (com ou sem pontos) ou o **telefone**, e aperte Enter. Todos os passageiros daquela reserva aparecem embaixo, na hora.
-  - **Sinal pago aparece sozinho:** quando uma reserva vira *Sinal pago* (marcada à mão ou pelo Mercado Pago), a aba Buscar já mostra essa reserva, com uma faixa verde em cima dizendo quem pagou e a hora. A nota dessa faixa guarda os últimos 15 sinais pagos.
+  - **Sinal pago aparece sozinho:** quando uma reserva vira *Sinal pago* (ao marcar o Status), a aba Buscar já mostra essa reserva, com uma faixa verde em cima dizendo quem pagou e a hora. A nota dessa faixa guarda os últimos 15 sinais pagos.
   - **Menu Bora Ali › Buscar reserva:** abre uma janela com o resumo da reserva (status, passageiros, pagamento, sinal e telefone) e já deixa as linhas selecionadas na aba Reservas, prontas para mudar o status.
   - Se a planilha foi criada antes dessa função, use **Bora Ali › Ir para a aba de busca** uma vez para criar a aba.
 - **Painel dos gestores (restrito), menu Bora Ali › Painel dos gestores (restrito):**
@@ -127,15 +127,11 @@ Outros itens do menu *Menores de idade*:
 
 **Prazo do sinal = prazo do link de pagamento.** Cada reserva nasce com um prazo (padrão: 24 horas, em `PRAZO_SINAL_HORAS` no código e `prazoSinalHoras` no `assets/js/data.js`, use o mesmo número nos dois). A data fica na coluna **AM (Prazo do sinal)**. No site, o cliente vê um **contador** depois de reservar, e um aviso no topo se voltar ao site com o sinal pendente.
 
-**Pagamento automático (Mercado Pago):**
-1. No Mercado Pago da agência: *Seu negócio › Configurações › Credenciais › Credenciais de produção* e copie o **Access Token**.
-2. Na planilha: menu **Bora Ali › Pagamentos do sinal › Ligar Mercado Pago** e cole o token. Ele fica guardado em segredo no projeto, não aparece na planilha.
-3. Menu **Bora Ali › Pagamentos do sinal › Conferir sozinho a cada 10 minutos** (uma vez só).
-4. Publique o App da Web de novo (Implantar › Gerenciar implantações › editar › Nova versão), para o Mercado Pago conseguir avisar a planilha.
+**Pagamento pelo Pix (Bradesco):** depois de reservar, o cliente vê o QR Code e o Pix copia e cola do sinal, com a chave CNPJ 31.895.417/0001-93. O dinheiro cai direto na conta da Bora Ali no Bradesco, sem intermediário e sem taxa de plataforma. O valor já vem preenchido e o identificador do Pix leva o código da reserva (ex.: BAABC123), o que ajuda a achar o pagamento no extrato.
 
-A partir daí, cada reserva recebe um **link de pagamento do sinal** (Pix ou cartão em até 12x, sem boleto) que **vence junto com o prazo**. O link fica na coluna **AN** e aparece para o cliente no site. Quando o pagamento é aprovado, a reserva vira **Sinal pago** sozinha (ou **Pago**, se pagou o total), a data entra na coluna **AO** e o contador do cliente vira "Reserva confirmada".
+Para os prazos vencidos liberarem a vaga sozinhos: menu **Bora Ali › Pagamentos do sinal › Conferir prazos sozinho a cada 10 minutos** (uma vez só).
 
-**Cliente mandou o comprovante no WhatsApp (Pix direto, transferência...):** confira o comprovante e mude o **Status** para **Sinal pago** (ou **Pago**). Na hora:
+**Cliente mandou o comprovante no WhatsApp:** confira no app do Bradesco se o Pix entrou e mude o **Status** para **Sinal pago** (ou **Pago**). Na hora:
 - todos os passageiros da reserva ficam com o mesmo status;
 - a data do pagamento entra na coluna AO;
 - a coluna **AP (Confirmação ao cliente)** ganha o link **Enviar confirmação no WhatsApp**, com a mensagem pronta ("reserva confirmada", código, destino, data, embarque e passageiros);
@@ -143,9 +139,9 @@ A partir daí, cada reserva recebe um **link de pagamento do sinal** (Pix ou car
 
 Mudar o status na linha do **contratante** vale para a reserva inteira (por exemplo, Cancelada). Na linha de um acompanhante, só aquela pessoa muda (exceto Sinal pago/Pago, que confirmam a reserva toda).
 
-**Prazo vencido:** se o prazo passar sem pagamento, a reserva vira **Prazo vencido** e **a vaga volta para o site** (para não liberar sozinho, mude `LIBERAR_VAGA_AO_VENCER` para `false`). Se o cliente pagar depois, a planilha marca o pagamento e deixa um aviso nas Observações para conferir se ainda há vaga. Para conferir na hora: **Bora Ali › Pagamentos do sinal › Conferir pagamentos e prazos agora**.
+**Prazo vencido:** se o prazo passar sem pagamento, a reserva vira **Prazo vencido** e **a vaga volta para o site** (para não liberar sozinho, mude `LIBERAR_VAGA_AO_VENCER` para `false`). Se o cliente pagar depois, confira se ainda há vaga antes de marcar nas Observações para conferir se ainda há vaga. Para conferir na hora: **Bora Ali › Pagamentos do sinal › Conferir pagamentos e prazos agora**.
 
-Outro banco ou maquininha (InfinitePay, PagBank, Asaas...) também pode ser ligado se tiver API de link de pagamento. Sem integração, tudo funciona com o prazo, o contador e a confirmação manual pelo comprovante.
+**Confirmação automática no futuro:** o Bradesco tem uma API de Pix para empresas que avisa quando o Pix entra. Ela exige contrato com o gerente e certificado digital. Se um dia for ligada, a planilha pode marcar o Sinal pago sozinha. Hoje a confirmação é feita mudando o Status à mão.
 
 ## Aniversariantes do mês (desconto)
 

@@ -848,6 +848,7 @@
     if (temPix) { $('bk-pix-code').value = pixCopiaECola(sinal, codigo); $('bk-pix-key').textContent = chavePixTexto(); }
     $('bk-copy').textContent = 'Copiar código Pix';
     $('bk-pix-demo').hidden = !DEMO;
+    $('bk-comprovante').href = 'https://wa.me/' + (numero || NUMEROS[0]) + '?text=' + encodeURIComponent('Olá! Paguei o sinal de ' + brl(sinal) + ' da reserva ' + codigo + ' (' + v.destino + ', ' + v.data + '). Segue o comprovante do Pix.');
     $('bk-form').hidden = true; $('bk-done').hidden = false;
     booking.querySelector('[role="dialog"]').scrollTop = 0;
     $('bk-done-title').focus();
@@ -903,7 +904,7 @@
       : vencido
         ? 'A vaga foi liberada. Se você já pagou, mande o comprovante no WhatsApp com o código ' + st.codigo + '.'
         : (st.link ? 'Pelo link (Pix ou cartão), a confirmação é automática e esta tela atualiza sozinha.'
-          : (String(PIX.chave || '').trim() ? 'Pague por Pix abaixo e mande o comprovante no WhatsApp.' : 'A Bora Ali manda os dados para pagamento no WhatsApp. Pague e mande o comprovante.') +
+          : (String(PIX.chave || '').trim() ? 'Pague por Pix abaixo e mande o comprovante no WhatsApp da Bora Ali para confirmar a reserva.' : 'A Bora Ali manda os dados para pagamento no WhatsApp. Pague e mande o comprovante.') +
             (PLANILHA ? ' Quando a Bora Ali confirmar, esta tela atualiza sozinha.' : ''));
     if (pago || vencido) { clearInterval(sinalTimer); clearInterval(sinalPoll); }
     guardaPendente(pago || vencido ? null : st);
