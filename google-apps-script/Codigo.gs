@@ -122,7 +122,8 @@ function configurarPlanilha() {
   }
   prepararAbaAgenda_(a);
   criarAbaBusca_();
-  SpreadsheetApp.getUi().alert('Pronto! Abas "Buscar", "Reservas" e "Agenda" criadas. Agora publique como App da Web (veja o LEIA-ME).');
+  var msg = 'Pronto! Abas "Buscar", "Reservas" e "Agenda" criadas. Agora publique como App da Web (veja o LEIA-ME).';
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); } // pelo editor não há janela: a mensagem vai para o registro
 }
 
 // ---------- busca ----------
