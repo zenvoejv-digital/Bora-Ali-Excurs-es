@@ -1127,6 +1127,65 @@
     }
   }, true);
 
+  // ---------- fotos do card passam sozinhas com o mouse em cima ----------
+  var PASSA_MS = 1300;
+  function fotoUrlOk(u) { return u && !/^data:/.test(u); }
+  function iniciaPassagem(btn) {
+    if (btn._passa) return;
+    var v = VIAGENS[+btn.getAttribute('data-fotos')];
+    var fotos = (v && v.fotos || []).filter(fotoUrlOk);
+    if (fotos.length < 2) return;
+    var capa = btn.querySelector('img.foto-viagem');
+    if (!btn._camadas) {
+      btn._camadas = [capa];
+      for (var k = 1; k < fotos.length; k++) {
+        var im = document.createElement('img');
+        im.className = 'foto-extra'; im.alt = ''; im.decoding = 'async'; im.src = fotos[k];
+        im.addEventListener('error', function () {
+          var me = this, m = /googleusercontent\.com\/d\/([\w-]+)/.exec(me.src);
+          if (m && !me.getAttribute('data-tentou')) { me.setAttribute('data-tentou', '1'); me.src = 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1200'; return; }
+          me.setAttribute('data-falhou', '1');
+        });
+        btn.appendChild(im); btn._camadas.push(im);
+      }
+      var pts = document.createElement('span');
+      pts.className = 'card-pontos'; pts.setAttribute('aria-hidden', 'true');
+      pts.innerHTML = btn._camadas.map(function () { return '<i></i>'; }).join('');
+      btn.appendChild(pts); btn._pontos = pts;
+    }
+    btn._i = 0; marcaPassagem(btn);
+    btn.classList.add('passando');
+    btn._passa = setInterval(function () {
+      var n = btn._camadas.length, tent = 0;
+      do { btn._i = (btn._i + 1) % n; tent++; }
+      while (tent < n && btn._camadas[btn._i].getAttribute('data-falhou'));
+      marcaPassagem(btn);
+    }, PASSA_MS);
+  }
+  function marcaPassagem(btn) {
+    btn._camadas.forEach(function (im, j) { im.classList.toggle('ativa', j === btn._i); });
+    if (btn._pontos) Array.prototype.forEach.call(btn._pontos.children, function (p, j) { p.className = j === btn._i ? 'on' : ''; });
+  }
+  function paraPassagem(btn) {
+    if (!btn._passa) return;
+    clearInterval(btn._passa); btn._passa = null;
+    btn._i = 0; marcaPassagem(btn);
+    btn.classList.remove('passando');
+  }
+  var podePassar = !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (podePassar) {
+    document.addEventListener('mouseover', function (e) {
+      var btn = e.target.closest && e.target.closest('.card-foto');
+      if (btn && !btn.contains(e.relatedTarget)) iniciaPassagem(btn);
+    });
+    document.addEventListener('mouseout', function (e) {
+      var btn = e.target.closest && e.target.closest('.card-foto');
+      if (btn && !btn.contains(e.relatedTarget)) paraPassagem(btn);
+    });
+    document.addEventListener('focusin', function (e) { if (e.target.classList && e.target.classList.contains('card-foto')) iniciaPassagem(e.target); });
+    document.addEventListener('focusout', function (e) { if (e.target.classList && e.target.classList.contains('card-foto')) paraPassagem(e.target); });
+  }
+
   var gl = document.createElement('div');
   gl.id = 'galeria'; gl.className = 'galeria'; gl.hidden = true;
   gl.innerHTML = '<div class="gl-box" role="dialog" aria-modal="true" aria-labelledby="gl-tit">' +

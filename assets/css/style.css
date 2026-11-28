@@ -375,3 +375,14 @@ html,body{overflow-x:clip}
   .header-cta{padding:10px 12px !important;font-size:13px !important;gap:6px !important}
   .cart-btn{padding:8px 10px;min-height:44px}
 }
+
+/* fotos do card passam com o mouse em cima */
+.card-foto .foto-extra{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity .6s ease,transform .4s ease}
+.card-foto.passando img.foto-viagem{transition:opacity .6s ease,transform .4s ease}
+.card-foto.passando img{opacity:0}
+.card-foto.passando img.ativa{opacity:1}
+.card:hover .card-foto .foto-extra{transform:scale(1.04)}
+.card-pontos{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;z-index:2;pointer-events:none;opacity:0;transition:opacity .3s}
+.card-foto.passando .card-pontos{opacity:1}
+.card-pontos i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 1px 3px rgba(6,40,77,.5);transition:background .3s,transform .3s}
+.card-pontos i.on{background:#fff;transform:scale(1.25)}
