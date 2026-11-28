@@ -45,7 +45,7 @@ window.BORA_CONFIG = {
   // Endereço do "App da Web" do Google Apps Script (veja google-apps-script/LEIA-ME.md).
   // Com ele preenchido: cada reserva vai para a planilha, as vagas são contadas sozinhas
   // e a agenda pode ser editada pela planilha. Vazio = só WhatsApp.
-  planilhaUrl: "",
+  planilhaUrl: "https://script.google.com/macros/s/AKfycbxc8vTkj2fgipQoBu_R_DjonauV-8KmSXYLSwz6M9lfm1_3h4QNbC7-02L4H7DovIWM7A/exec",
 
   // Link para avaliar a agência no Google (Perfil da Empresa › Pedir avaliações). Vazio = não mostra.
   linkAvaliacao: "",
