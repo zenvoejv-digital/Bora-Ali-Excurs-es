@@ -128,9 +128,20 @@
     return 'BA-' + t + ('00' + r).slice(-2);
   }
   // Pix copia e cola (BR Code do Banco Central) com valor e código da reserva
+  // CPF/CNPJ com pontos e traço viram só números (o Pix exige assim)
+  function chavePix() {
+    var c = String(PIX.chave || '').trim();
+    return /^[\d.\/-]+$/.test(c) && /^(\d{11}|\d{14})$/.test(digits(c)) ? digits(c) : c;
+  }
+  function chavePixTexto() {
+    var c = chavePix();
+    if (/^\d{14}$/.test(c)) return 'CNPJ ' + c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5');
+    if (/^\d{11}$/.test(c)) return 'CPF ' + c.replace(/^(\d{3})(\d{3})(\d{3})(\d{2})$/, '$1.$2.$3-$4');
+    return c;
+  }
   function pixCopiaECola(valor, txid) {
     function f(id, v) { return id + ('0' + v.length).slice(-2) + v; }
-    var chave = String(PIX.chave || '').trim();
+    var chave = chavePix();
     var payload = f('00', '01') +
       f('26', f('00', 'br.gov.bcb.pix') + f('01', chave)) +
       f('52', '0000') + f('53', '986') + f('54', valor.toFixed(2)) + f('58', 'BR') +
@@ -833,7 +844,7 @@
     var temPix = !!String(PIX.chave || '').trim();
     $('bk-pix-block').hidden = !temPix; $('bk-pix-none').hidden = temPix;
     $('bk-done-sinal').textContent = brl(sinal); $('bk-done-sinal2').textContent = brl(sinal);
-    if (temPix) { $('bk-pix-code').value = pixCopiaECola(sinal, codigo); $('bk-pix-key').textContent = PIX.chave; }
+    if (temPix) { $('bk-pix-code').value = pixCopiaECola(sinal, codigo); $('bk-pix-key').textContent = chavePixTexto(); }
     $('bk-copy').textContent = 'Copiar código Pix';
     $('bk-pix-demo').hidden = !DEMO;
     $('bk-form').hidden = true; $('bk-done').hidden = false;

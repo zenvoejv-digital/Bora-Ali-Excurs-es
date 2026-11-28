@@ -37,7 +37,7 @@ window.BORA_CONFIG = {
 
   // Pix para o sinal de 50%. Deixe chave "" para não mostrar o Pix no site.
   pix: {
-    chave: "",                         // CPF/CNPJ só números, e-mail, celular (+5511999999999) ou chave aleatória
+    chave: "31895417000193",           // CNPJ da Bora Ali. CPF/CNPJ só números, e-mail, celular (+5511999999999) ou chave aleatória
     nome: "BORA ALI EXCURSOES",        // nome do recebedor (até 25 letras, sem acento)
     cidade: "SALTO"                    // cidade do recebedor (até 15 letras, sem acento)
   },

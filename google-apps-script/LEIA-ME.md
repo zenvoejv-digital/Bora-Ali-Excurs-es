@@ -14,6 +14,7 @@ Com a planilha ligada ao site:
 
 ## Como ligar (uns 10 minutos, uma vez só)
 
+0. **Conta Google da agência:** use o e-mail **boraaliexcursoes@bol.com.br**. Como ele não é Gmail, crie a conta em [accounts.google.com/signup](https://accounts.google.com/signup) escolhendo **"Usar meu endereço de e-mail atual"** (o Google manda um código para esse e-mail). Se a conta já existir, é só entrar com ela.
 1. Com a conta Google da agência, crie uma planilha nova em [sheets.google.com](https://sheets.google.com), por exemplo "Reservas Bora Ali".
 2. Abra **Extensões › Apps Script**. Apague o que estiver lá, cole todo o conteúdo de `Codigo.gs` e salve (ícone de disquete).
 3. Se quiser, preencha no topo do código o `LINK_AVALIACAO` (link de avaliação do Google).
