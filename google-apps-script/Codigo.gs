@@ -137,7 +137,7 @@ function configurarPlanilha() {
 function criarAbaBusca_() {
   var ss = SpreadsheetApp.getActive();
   var b = ss.getSheetByName(ABA_BUSCA);
-  if (b) return b;
+  if (b) { garantirFormulaBusca_(b); return b; }
   b = ss.insertSheet(ABA_BUSCA, 0);
   b.getRange('A1').setValue('Buscar reserva').setFontSize(16).setFontWeight('bold').setFontColor('#0A4D8C');
   b.getRange('A2').setValue('Código, nome, CPF ou telefone:').setFontWeight('bold');
@@ -145,18 +145,25 @@ function criarAbaBusca_() {
     .setNote('Digite aqui. Ex.: BA-K3F9Q2, Maria, 529.982.247-25 ou 52998224725');
   b.getRange('C2').setValue('← digite e aperte Enter').setFontColor('#55657A');
   b.getRange(4, 1, 1, CAB_RESERVAS.length).setValues([CAB_RESERVAS]).setFontWeight('bold').setBackground('#0A4D8C').setFontColor('#FFFFFF');
-  var col = 'Reservas!';
+  garantirFormulaBusca_(b);
+  b.setFrozenRows(4);
+  b.setColumnWidths(1, CAB_RESERVAS.length, 140);
+  b.setColumnWidth(1, 220);
+  return b;
+}
+// a fórmula que mostra o resultado fica em A5; se alguém apagar, ela volta sozinha
+function garantirFormulaBusca_(b) {
+  if (String(b.getRange('A5').getFormula() || '').indexOf('FILTER(') >= 0) return;
+  var col = ABA_RESERVAS + '!';
   var txt = 'TRIM(B2)', dig = 'REGEXREPLACE(B2&"","\\D","")';
+  b.getRange('A5:A').clearContent();
   b.getRange('A5').setFormula(
     '=IF(' + txt + '="","",IFERROR(FILTER(' + col + 'A2:AQ,' +
     '(ISNUMBER(SEARCH(' + txt + ',' + col + 'B2:B&" "&' + col + 'H2:H&" "&' + col + 'J2:J&" "&' + col + 'M2:M)))+' +
     '((LEN(' + dig + ')>=4)*ISNUMBER(SEARCH(' + dig + ',REGEXREPLACE(' + col + 'J2:J&" "&' + col + 'M2:M,"\\D",""))))),' +
     '"Nada encontrado. Confira o código ou tente parte do nome."))');
   b.getRange('A5:A').setNumberFormat('dd/mm/yyyy hh:mm');
-  b.setFrozenRows(4);
-  b.setColumnWidths(1, CAB_RESERVAS.length, 140);
-  b.setColumnWidth(1, 220);
-  return b;
+  b.getRange('A5').setNote('Não apague: esta célula mostra o resultado da busca.');
 }
 
 function abrirAbaBusca() {
