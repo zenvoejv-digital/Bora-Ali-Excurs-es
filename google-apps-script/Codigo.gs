@@ -152,7 +152,7 @@ function configurarPlanilha() {
 function criarAbaBusca_() {
   var ss = SpreadsheetApp.getActive();
   var b = ss.getSheetByName(ABA_BUSCA);
-  if (b) { garantirFormulaBusca_(b); return b; }
+  if (b) { garantirFormulaBusca_(b); formatarBusca_(b); return b; }
   b = ss.insertSheet(ABA_BUSCA, 0);
   b.getRange('A1').setValue('Buscar reserva').setFontSize(16).setFontWeight('bold').setFontColor('#0A4D8C');
   b.getRange('A2').setValue('Código, nome, CPF ou telefone:').setFontWeight('bold');
@@ -161,10 +161,20 @@ function criarAbaBusca_() {
   b.getRange('C2').setValue('← digite e aperte Enter').setFontColor('#55657A');
   b.getRange(4, 1, 1, CAB_RESERVAS.length).setValues([CAB_RESERVAS]).setFontWeight('bold').setBackground('#0A4D8C').setFontColor('#FFFFFF');
   garantirFormulaBusca_(b);
+  formatarBusca_(b);
   b.setFrozenRows(4);
   b.setColumnWidths(1, CAB_RESERVAS.length, 140);
   b.setColumnWidth(1, 220);
   return b;
+}
+// formatos das colunas do resultado (datas e valores)
+function formatarBusca_(b) {
+  var n = Math.max(b.getMaxRows() - 4, 1);
+  b.getRange(5, 1, n, 1).setNumberFormat('dd/mm/yyyy hh:mm');
+  b.getRange(5, 6, n, 1).setNumberFormat('dd/mm');
+  b.getRange(5, 11, n, 1).setNumberFormat('dd/mm/yyyy');
+  [22, 23, 27].forEach(function (c) { b.getRange(5, c, n, 1).setNumberFormat('"R$ "#,##0.00'); });
+  [COL_PRAZO, COL_PAGOEM].forEach(function (c) { b.getRange(5, c, n, 1).setNumberFormat('dd/mm/yyyy hh:mm'); });
 }
 // a fórmula que mostra o resultado fica em A5; se alguém apagar, ela volta sozinha
 function garantirFormulaBusca_(b) {
@@ -1257,6 +1267,11 @@ function mapaAgenda_(a) {
 function prepararAbaAgenda_(a) {
   if (!a) return;
   if (a.getLastRow() === 0) a.appendRow(CAB_AGENDA);
+  // remove colunas de conta que ficaram com erro (versões antigas da fórmula)
+  var nc0 = a.getLastColumn(), cabF = a.getRange(1, 1, 1, nc0).getFormulas()[0], cabV = a.getRange(1, 1, 1, nc0).getDisplayValues()[0];
+  for (var c0 = nc0; c0 >= 1; c0--) {
+    if (/^=\{"(reservadas|restantes)"/.test(cabF[c0 - 1]) && /^#/.test(cabV[c0 - 1])) a.deleteColumn(c0);
+  }
   var m = mapaAgenda_(a);
   CAB_AGENDA.forEach(function (k) { if (!m[k]) { a.getRange(1, a.getLastColumn() + 1).setValue(k); } });
   AGENDA_EXTRAS.forEach(function (c) { if (!m[c.k]) a.getRange(1, a.getLastColumn() + 1).setValue(c.h); });
