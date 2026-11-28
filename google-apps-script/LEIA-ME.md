@@ -80,8 +80,15 @@ Tudo o que aparece nos cards do site sai da aba **Agenda**. Mudou na planilha, o
 | `descrição` | O que está incluso, horários, dicas. Aparece junto das fotos e na reserva. |
 | `reservadas`, `restantes` | **Calculadas sozinhas** (não digite). A linha fica laranja com até 10 vagas e vermelha quando esgota. |
 
-**Fotos, do jeito fácil:** menu **Bora Ali › Agenda do site › Enviar fotos de uma viagem**. Escolha a viagem e as fotos (do computador ou do celular). Elas são reduzidas sozinhas, guardadas na pasta *Bora Ali - Fotos do site* do Drive e os links entram nas colunas. Marque *Trocar as fotos atuais* para substituir.
-Também dá para colar na coluna o link de uma foto do Google Drive compartilhada como **"Qualquer pessoa com o link"**, ou um link direto de imagem (`https://...`). Foto que não abrir some do card e volta a ilustração.
+**Fotos, do jeito mais fácil: uma pasta por viagem.** No Google Drive há a pasta **"Bora Ali - Fotos do site"**, com uma pasta para cada viagem da Agenda (ex.: *Ilhabela - 02/01*).
+- **Pelo celular:** na galeria, escolha as fotos › **Compartilhar › Drive** › escolha a pasta da viagem. **Pelo computador:** arraste as fotos para a pasta.
+- Até 5 fotos por viagem. A ordem segue o nome do arquivo (ex.: `1 capa.jpg`, `2.jpg`…); a primeira é a capa. Para tirar uma foto do site, apague-a da pasta.
+- As fotos entram no site sozinhas a cada 10 minutos (menu **Agenda do site › Pastas de fotos: atualizar sozinho**, ligado uma vez). Para ver na hora: **Pastas de fotos: criar e atualizar agora**.
+- Viagem nova, outro destino ou outra data na Agenda: a pasta dela é criada ou renomeada na hora.
+- Se a pasta da viagem tiver fotos, ela manda nas colunas *foto 1* a *foto 5*. Se a pasta estiver vazia, valem os links colados à mão.
+- Outra pessoa vai colocar fotos com a conta dela? **Pastas de fotos: liberar para alguém (e-mail)**.
+
+**Também dá para enviar pelo menu** **Bora Ali › Agenda do site › Enviar fotos de uma viagem** (as fotos vão para a pasta da viagem) ou colar na coluna o link de uma foto do Drive compartilhada como **"Qualquer pessoa com o link"**.
 
 **Nova viagem:** preencha `data` e `destino` numa linha vazia. O `id`, o `mes` e o `ativo = sim` se preenchem sozinhos. Para repetir um destino em outra data, use **Agenda do site › Duplicar viagem** (copia valor, local, fotos e regras de criança).
 

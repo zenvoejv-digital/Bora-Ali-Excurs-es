@@ -96,6 +96,9 @@ function onOpen() {
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Agenda do site')
       .addItem('Enviar fotos de uma viagem', 'enviarFotosViagem')
+      .addItem('Pastas de fotos: criar e atualizar agora', 'criarPastasFotos')
+      .addItem('Pastas de fotos: atualizar sozinho (automático)', 'ativarFotosAutomaticas')
+      .addItem('Pastas de fotos: liberar para alguém (e-mail)', 'liberarPastasFotos')
       .addItem('Duplicar viagem (nova data)', 'duplicarViagem')
       .addItem('Arrumar a aba Agenda (colunas, listas e contas)', 'arrumarAbaAgenda'))
     .addItem('Gerar lista de embarque', 'gerarListaEmbarque')
@@ -1489,27 +1492,23 @@ function enviarFotosViagem() {
 // chamada pela janela de envio (não renomeie: o nome não pode terminar com _)
 function salvarFotosViagem(id, arquivos, substituir) {
   if (!arquivos || !arquivos.length) return { ok: false, msg: 'Escolha pelo menos uma foto.' };
-  var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA), m = mapaAgenda_(a);
   var v = lerLinhasAgenda_(true).filter(function (x) { return x.id === id; })[0];
   if (!v) return { ok: false, msg: 'Viagem não encontrada.' };
-  var cols = [1, 2, 3, 4, 5].map(function (f) { return m['foto' + f]; });
-  var atuais = cols.map(function (c) { return a.getRange(v.linha, c).getDisplayValue(); });
-  if (substituir) atuais = ['', '', '', '', ''];
-  var livres = []; atuais.forEach(function (x, i) { if (!x) livres.push(i); });
-  if (!livres.length) return { ok: false, msg: 'Esta viagem já tem 5 fotos. Marque "Trocar as fotos atuais" ou apague uma na planilha.' };
-  var it = DriveApp.getFoldersByName(PASTA_FOTOS), pasta = it.hasNext() ? it.next() : DriveApp.createFolder(PASTA_FOTOS);
-  var postas = 0, aviso = '';
-  arquivos.slice(0, livres.length).forEach(function (arq, k) {
-    var blob = Utilities.newBlob(Utilities.base64Decode(arq.b64), arq.tipo || 'image/jpeg', v.id + '-' + (livres[k] + 1) + '-' + Date.now() + '.jpg');
-    var file = pasta.createFile(blob);
-    try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); }
-    catch (e) { aviso = ' Atenção: o Google não deixou compartilhar as fotos por link; abra a pasta "' + PASTA_FOTOS + '" no Drive e compartilhe como "Qualquer pessoa com o link".'; }
-    atuais[livres[k]] = 'https://drive.google.com/file/d/' + file.getId() + '/view';
+  var raiz = pastaRaizFotos_(), pasta = pastaDaViagem_(raiz, pastasDasViagens_(raiz), v);
+  var tem = fotosDaPasta_(pasta, true);
+  if (substituir) { tem.forEach(function (x) { try { x.setTrashed(true); } catch (e) {} }); tem = []; }
+  var livres = Math.max(0, 5 - tem.length);
+  if (!livres) return { ok: false, msg: 'Esta viagem já tem 5 fotos na pasta. Marque "Trocar as fotos atuais" ou apague uma na pasta "' + pasta.getName() + '".' };
+  var postas = 0;
+  arquivos.slice(0, livres).forEach(function (arq, k) {
+    var n = ('0' + (tem.length + k + 1)).slice(-2);
+    pasta.createFile(Utilities.newBlob(Utilities.base64Decode(arq.b64), arq.tipo || 'image/jpeg', n + '-foto-' + Date.now() + '.jpg'));
     postas++;
   });
-  cols.forEach(function (c, i) { a.getRange(v.linha, c).setValue(atuais[i]); });
+  sincronizarFotosPastas(v.id);
   var sobra = arquivos.length - postas;
-  return { ok: true, msg: postas + (postas === 1 ? ' foto colocada' : ' fotos colocadas') + ' em ' + v.destino + '. Ao recarregar o site, ' + (postas === 1 ? 'ela já aparece' : 'elas já aparecem') + '.' + (sobra > 0 ? ' ' + sobra + ' ficaram de fora (máximo de 5 por viagem).' : '') + aviso };
+  return { ok: true, msg: postas + (postas === 1 ? ' foto colocada' : ' fotos colocadas') + ' em ' + v.destino + ' (pasta "' + pasta.getName() + '"). Ao recarregar o site, ' +
+    (postas === 1 ? 'ela já aparece' : 'elas já aparecem') + '.' + (sobra > 0 ? ' ' + sobra + ' ficaram de fora (máximo de 5 por viagem).' : '') };
 }
 var HTML_FOTOS_ = '<!DOCTYPE html><html><head><base target="_top"><style>' +
   'body{font-family:Arial,sans-serif;color:#0F1B2D;margin:0;padding:4px 6px;font-size:14px}label{font-weight:bold;display:block;margin:14px 0 6px}' +
@@ -1730,4 +1729,118 @@ function verAcessoGestores() {
   var publico = f.getSharingAccess() !== DriveApp.Access.PRIVATE;
   SpreadsheetApp.getUi().alert('Quem tem acesso ao painel dos gestores:\n\n' + lista.join('\n') +
     (publico ? '\n\nAtenção: o arquivo está compartilhado por link. Para deixar só com os gestores, abra o arquivo › Compartilhar › Acesso geral › Restrito.' : '\n\nCompartilhamento por link: desligado (restrito). ✓'));
+}
+
+
+// =====================================================================
+// FOTOS POR PASTA: uma pasta no Drive para cada viagem. O gestor salva as
+// fotos na pasta (pelo celular: Compartilhar › Drive) e o site se atualiza.
+// Se a pasta tiver fotos, ela manda nas colunas "foto 1" a "foto 5".
+// =====================================================================
+function pastaRaizFotos_() {
+  var it = DriveApp.getFoldersByName(PASTA_FOTOS);
+  if (it.hasNext()) return it.next();
+  var f = DriveApp.createFolder(PASTA_FOTOS);
+  f.setDescription('Uma pasta por viagem. Coloque até 5 fotos em cada uma: elas aparecem no site sozinhas. A ordem segue o nome do arquivo; a primeira é a capa.');
+  try { var pais = DriveApp.getFileById(SpreadsheetApp.getActive().getId()).getParents(); if (pais.hasNext()) f.moveTo(pais.next()); } catch (e) { /* fica no Meu Drive */ }
+  return f;
+}
+function nomePastaViagem_(v) { return String(v.destino + ' - ' + v.data).replace(/\s+/g, ' ').trim(); }
+// { id da viagem: pasta } pela descrição "id:..." de cada pasta (sobrevive a renomear)
+function pastasDasViagens_(raiz) {
+  var mapa = {}, it = raiz.getFolders();
+  while (it.hasNext()) { var f = it.next(), m = /id:([\w-]+)/.exec(f.getDescription() || ''); if (m && !f.isTrashed()) mapa[m[1]] = f; }
+  return mapa;
+}
+function pastaDaViagem_(raiz, mapa, v) {
+  var f = mapa[v.id], nome = nomePastaViagem_(v);
+  if (!f) {
+    f = raiz.createFolder(nome);
+    f.setDescription('id:' + v.id + ' · Coloque aqui até 5 fotos desta viagem. A primeira (pela ordem do nome) é a capa do site.');
+    mapa[v.id] = f;
+  } else if (f.getName() !== nome) f.setName(nome);
+  return f;
+}
+function fotosDaPasta_(f, todas) {
+  var l = [], it = f.getFiles();
+  while (it.hasNext()) { var a = it.next(); if (/^image\//.test(a.getMimeType()) && !a.isTrashed()) l.push(a); }
+  l.sort(function (x, y) { return x.getName().localeCompare(y.getName(), 'pt-BR', { numeric: true, sensitivity: 'base' }); });
+  return todas ? l : l.slice(0, 5);
+}
+// confere as pastas e preenche as colunas de foto (todas as viagens, ou só uma pelo id)
+function sincronizarFotosPastas(soId) {
+  var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA);
+  if (!a || a.getLastRow() < 2) return 0;
+  var m = mapaAgenda_(a); if (!m.foto1) return 0;
+  var cols = [1, 2, 3, 4, 5].map(function (k) { return m['foto' + k]; });
+  var tudo = a.getRange(1, 1, a.getLastRow(), a.getLastColumn()).getDisplayValues();
+  var raiz = pastaRaizFotos_(), mapa = pastasDasViagens_(raiz), props = PropertiesService.getScriptProperties(), mudou = 0;
+  lerLinhasAgenda_(true).forEach(function (v) {
+    if (typeof soId === 'string' && soId && v.id !== soId) return;
+    var pasta = pastaDaViagem_(raiz, mapa, v);
+    var links = fotosDaPasta_(pasta).map(function (x) {
+      try { if (x.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) x.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { /* segue */ }
+      return 'https://drive.google.com/file/d/' + x.getId() + '/view';
+    });
+    var atuais = cols.map(function (c) { return tudo[v.linha - 1][c - 1]; });
+    var chave = 'FOTOS_PASTA_' + v.id, ultima = props.getProperty(chave) || '';
+    var escreve = function (lista) { cols.forEach(function (c, k) { a.getRange(v.linha, c).setValue(lista[k] || ''); }); mudou++; };
+    if (links.length) {
+      var alvo = [0, 1, 2, 3, 4].map(function (k) { return links[k] || ''; });
+      if (atuais.join('|') !== alvo.join('|')) escreve(alvo);
+      props.setProperty(chave, JSON.stringify(links));
+    } else if (ultima && ultima !== '[]') {
+      // a pasta ficou vazia: tira do site só as fotos que tinham vindo dela
+      var antes = JSON.parse(ultima);
+      if (atuais.filter(String).every(function (u) { return antes.indexOf(u) >= 0; })) escreve([]);
+      props.setProperty(chave, '[]');
+    }
+  });
+  return mudou;
+}
+function sincronizarFotosAgendado() { sincronizarFotosPastas(); }
+
+// a viagem mudou na Agenda (nova, outro destino ou outra data): a pasta acompanha na hora
+function aoEditarAgendaPastas(e) {
+  if (!e || !e.range || e.range.getSheet().getName() !== ABA_AGENDA || e.range.getLastRow() < 2) return;
+  var a = e.range.getSheet(), m = mapaAgenda_(a);
+  var c1 = e.range.getColumn(), c2 = e.range.getLastColumn();
+  var tocou = [m.id, m.destino, m.data].concat([1, 2, 3, 4, 5].map(function (k) { return m['foto' + k]; }))
+    .some(function (c) { return c && c >= c1 && c <= c2; });
+  if (!tocou) return;
+  Utilities.sleep(1500); // dá tempo do id ser criado sozinho numa viagem nova
+  var r0 = Math.max(2, e.range.getRow()), r1 = e.range.getLastRow();
+  var ids = a.getRange(r0, m.id, r1 - r0 + 1, 1).getDisplayValues().map(function (r) { return r[0]; }).filter(String);
+  ids.forEach(function (id) { try { sincronizarFotosPastas(id); } catch (er) { /* a conferência de 10 em 10 minutos pega */ } });
+}
+
+function criarPastasFotos() {
+  sincronizarFotosPastas();
+  var raiz = pastaRaizFotos_(), url = raiz.getUrl();
+  var html = '<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">' +
+    '<p>Pronto! Cada viagem da Agenda tem uma pasta dentro de <b>' + PASTA_FOTOS + '</b>, no Google Drive.</p>' +
+    '<p><b>Pelo celular:</b> na galeria, escolha as fotos › Compartilhar › Drive › escolha a pasta da viagem.<br>' +
+    '<b>Pelo computador:</b> arraste as fotos para a pasta.</p>' +
+    '<p>Até 5 fotos por viagem. A ordem segue o nome do arquivo; a primeira é a capa.</p>' +
+    '<p><a href="' + url + '" target="_blank" style="display:inline-block;background:#0A4D8C;color:#fff;padding:10px 18px;border-radius:999px;text-decoration:none;font-weight:bold">Abrir as pastas de fotos</a></p></div>';
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(480).setHeight(300), 'Fotos por pasta');
+}
+function ativarFotosAutomaticas() {
+  ScriptApp.getProjectTriggers().forEach(function (t) {
+    if (['sincronizarFotosAgendado', 'aoEditarAgendaPastas'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
+  });
+  ScriptApp.newTrigger('sincronizarFotosAgendado').timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger('aoEditarAgendaPastas').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
+  sincronizarFotosPastas();
+  var msg = 'Pronto! As fotos das pastas vão para o site sozinhas a cada 10 minutos. E quando uma viagem mudar na Agenda (viagem nova, outro destino ou data), a pasta dela é criada ou renomeada na hora.';
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
+}
+function liberarPastasFotos() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Liberar as pastas de fotos', 'E-mail (conta Google) de quem vai colocar fotos nas pastas:', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var email = String(r.getResponseText()).trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { ui.alert('E-mail inválido.'); return; }
+  pastaRaizFotos_().addEditor(email);
+  ui.alert('Pronto! ' + email + ' pode colocar fotos nas pastas. Ele recebe um e-mail do Google com o link.');
 }
