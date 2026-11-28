@@ -774,9 +774,7 @@
 
     var numero = NUMEROS[Math.floor(Math.random() * NUMEROS.length)];
     var link = 'https://wa.me/' + numero + '?text=' + encodeURIComponent(lines.join('\n'));
-    window.open(link, '_blank', 'noopener');
-
-    // envia também para a planilha (se configurada)
+    // envia para a planilha ANTES de abrir o WhatsApp: no celular, abrir o app pode pausar a página
     if (PLANILHA) {
       var dados = {
         tipo: 'reserva', codigo: codigo, atendente: numero,
@@ -800,13 +798,16 @@
       };
       try {
         // a planilha devolve o link de pagamento do sinal e o prazo dele
-        fetch(PLANILHA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(dados) })
+        // keepalive: o envio termina mesmo se a página sair para o WhatsApp
+        var corpo = JSON.stringify(dados);
+        fetch(PLANILHA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo, keepalive: corpo.length < 60000 })
           .then(function (r) { return r.json(); })
           .then(function (d) { if (d && d.ok) atualizaSinal({ link: d.link || '', prazo: d.prazo ? new Date(d.prazo) : null }); })
           .catch(function () { /* sem resposta: segue com o prazo do site e o Pix */ });
       } catch (err) { /* a reserva já foi pelo WhatsApp */ }
       ocupadas[v.id] = (ocupadas[v.id] || 0) + pax;
     }
+    window.open(link, '_blank', 'noopener');
 
     // modo demonstração: guarda a reserva neste navegador para aparecer em /demo/planilha
     if (DEMO) {
