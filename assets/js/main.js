@@ -241,13 +241,13 @@
       return '<section id="' + c.id + '" style="max-width: 1240px; margin: 0 auto; padding: 64px 24px 8px; display: flex; flex-direction: column; gap: 24px; scroll-margin-top: 80px">' +
         '<div class="band-box" style="background: ' + c.bandGrad + '; color: #06284D; border-radius: 28px; overflow: hidden; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0 clamp(16px, 3vw, 36px) 0 clamp(24px, 4vw, 44px); min-height: 170px">' +
         (BAND_FX[c.key] || '') +
-        '<div style="flex: 999 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 28px 0">' +
+        '<div class="band-txt" style="flex: 999 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 28px 0">' +
         '<span style="font-size: 13px; font-weight: 800; letter-spacing: 1.5px; color: ' + c.bandKicker + '">' + esc(c.kicker) + '</span>' +
         '<h2 style="font-family: \'Poppins\', sans-serif; margin: 0; font-weight: 700; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1">' + esc(c.title) + '</h2>' +
         '<span style="font-size: 16px; color: #33445A">' + esc(c.subtitle) + '</span></div>' +
-        '<div style="flex: 0 1 260px; height: 170px; display: flex; align-items: center; justify-content: center; padding: 10px 0">' +
+        '<div class="band-art" style="flex: 0 1 260px; height: 170px; display: flex; align-items: center; justify-content: center; padding: 10px 0">' +
         '<img class="band-img" src="/assets/img/categorias/' + c.key + '.webp" alt="" width="220" height="160" loading="lazy" decoding="async" style="max-width: 100%; max-height: 150px; width: auto; height: auto; object-fit: contain"></div></div>' +
-        '<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px">' + cards + '</div>' + empty +
+        '<div class="cards-grade" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px">' + cards + '</div>' + empty +
         '</section>';
     }).join('');
   }
@@ -1127,6 +1127,44 @@
       if (topo) { var n = topo.querySelector('.card-foto-n'); if (n) n.remove(); btn.outerHTML = ART.SCENES[img.getAttribute('data-cena')] || GENERIC_SCENE; topo.style.height = '128px'; }
     }
   }, true);
+
+  // ---------- movimento ao rolar a página: faixas entram deslizando e mexem com paralaxe ----------
+  (function () {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.documentElement.classList.add('mov-rolagem');
+    var vistos = typeof IntersectionObserver === 'function' ? new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        e.target.classList.add('na-tela');
+        vistos.unobserve(e.target);
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 }) : null;
+    var faixas = [], pedido = false;
+    function observa() {
+      faixas = Array.prototype.slice.call(document.querySelectorAll('.band-box'));
+      if (vistos) document.querySelectorAll('.band-box:not(.na-tela)').forEach(function (el) { vistos.observe(el); });
+      else document.querySelectorAll('.band-box').forEach(function (el) { el.classList.add('na-tela'); });
+      agenda();
+    }
+    function mexe() {
+      pedido = false;
+      var h = window.innerHeight || 800;
+      faixas.forEach(function (b) {
+        var r = b.getBoundingClientRect();
+        if (r.bottom < -100 || r.top > h + 100) return;
+        // -1 quando a faixa entra por baixo, 0 no meio da tela, 1 quando sai por cima
+        var p = ((h / 2) - (r.top + r.height / 2)) / (h / 2 + r.height / 2);
+        b.style.setProperty('--p', Math.max(-1.2, Math.min(1.2, p)).toFixed(3));
+      });
+    }
+    function agenda() { if (!pedido) { pedido = true; requestAnimationFrame(mexe); } }
+    window.addEventListener('scroll', agenda, { passive: true });
+    window.addEventListener('resize', agenda);
+    // as seções são redesenhadas quando muda o mês ou chega a planilha: observa de novo
+    var alvo = document.getElementById('trip-sections');
+    if (alvo && typeof MutationObserver === 'function') new MutationObserver(observa).observe(alvo, { childList: true });
+    observa();
+  })();
 
   // ---------- fotos do card passam sozinhas com o mouse em cima ----------
   var PASSA_MS = 1300;
