@@ -11,7 +11,10 @@
 
   var CONFIG = window.BORA_CONFIG || {};
   var MESES = window.BORA_MESES || [];
-  var VIAGENS = window.BORA_VIAGENS || [];
+  var AUT = window.BoraAut || {};
+  // viagem cujo último dia já passou não aparece mais no site
+  function jaPassou(v) { var f = AUT.fimDe ? AUT.fimDe(v && v.data) : null; return !!f && f < new Date(); }
+  var VIAGENS = (window.BORA_VIAGENS || []).filter(function (v) { return !jaPassou(v); });
   var ART = window.BORA_ART || { ICONS: {}, BANDS: {}, SCENES: {} };
   var NUMEROS = (CONFIG.whatsappReservas && CONFIG.whatsappReservas.length) ? CONFIG.whatsappReservas : ['5511974882023'];
   // intercala as reservas entre os números (sorteio a cada envio: na média, metade para cada um)
@@ -252,7 +255,20 @@
     }).join('');
   }
 
-  function renderAll() { renderMonths(); renderTiles(); renderSections(); }
+  // selo do topo ("Agenda janeiro e fevereiro 2027") e ano do rodapé acompanham a agenda
+  function renderSelo() {
+    var el = $('agenda-meses'), ano = $('ano-rodape');
+    if (ano) ano.textContent = new Date().getFullYear();
+    if (!el) return;
+    var nomes = MESES.filter(function (m) { return VIAGENS.some(function (v) { return v.mes === m.id; }); })
+      .map(function (m) { return String(m.label).toLowerCase(); });
+    var anos = {}; VIAGENS.forEach(function (v) { anos[dataDaViagem(v).getFullYear()] = 1; });
+    var listaAnos = Object.keys(anos).sort();
+    if (!nomes.length) { el.textContent = 'Agenda de viagens'; return; }
+    var txt = nomes.length === 1 ? nomes[0] : nomes.length <= 3 ? nomes.slice(0, -1).join(', ') + ' e ' + nomes[nomes.length - 1] : nomes[0] + ' a ' + nomes[nomes.length - 1];
+    el.textContent = 'Agenda ' + txt + (listaAnos.length ? ' ' + listaAnos.join('/') : '');
+  }
+  function renderAll() { renderMonths(); renderTiles(); renderSections(); renderSelo(); }
 
   $('month-filter').addEventListener('click', function (e) {
     var b = e.target.closest('[data-month]');
@@ -294,7 +310,9 @@
   var ISENTA_ATE = (CONFIG.criancaIsentaAte == null) ? 4 : +CONFIG.criancaIsentaAte;
   function dataDaViagem(v) {
     var m = /(\d{1,2})(?:\D+\d{1,2})?\/(\d{1,2})/.exec(v ? v.data : '');
-    return m ? new Date(+(CONFIG.anoAgenda || new Date().getFullYear()), +m[2] - 1, +m[1]) : new Date();
+    if (!m) return new Date();
+    var ano = +CONFIG.anoAgenda || (AUT.anoDe ? AUT.anoDe(+m[1], +m[2]) : new Date().getFullYear());
+    return new Date(ano, +m[2] - 1, +m[1]);
   }
   function idadeNaViagem(iso, v) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
@@ -387,7 +405,7 @@
   function exigeFirma(a, v) { return AUT.exigeFirma(a, idadeNaViagem(a.nasc, v)); }
   function textoAutorizacao(a, f, v) { return AUT.texto(a, f, idadeNaViagem(a.nasc, v)); }
   function reservaAut(codigo, v, f) {
-    return { codigo: codigo, ano: CONFIG.anoAgenda, v: { destino: v.destino, data: v.data, dia: v.dia },
+    return { codigo: codigo, ano: dataDaViagem(v).getFullYear(), v: { destino: v.destino, data: v.data, dia: v.dia },
       f: { nome: f.nome, rg: f.rg, cpf: f.cpf, tel: f.tel, nasc: f.nasc, email: f.email, embarque: f.embarque, cidade: f.cidade, saude: f.saude, emgNome: f.emgNome, emgTel: f.emgTel } };
   }
   var ultimaReserva = null, ultimosAcomps = [];
@@ -1310,7 +1328,7 @@
         var meses = [], vistos = {};
         var base = {};
         (window.BORA_VIAGENS || []).forEach(function (b) { base[b.id] = b; });
-        VIAGENS = d.viagens.map(function (v) {
+        VIAGENS = d.viagens.filter(function (v) { return !jaPassou(v); }).map(function (v) {
           var label = String(v.mes || '').trim(), id = slugMes(label);
           if (label && !vistos[id]) { vistos[id] = 1; meses.push({ id: id, label: label }); }
           var b = base[String(v.id)] || {};

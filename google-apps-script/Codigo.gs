@@ -22,7 +22,7 @@ var DIAS_ATIVO = 90;       // até 90 dias: Ativo
 var DIAS_ATENCAO = 180;    // 91 a 180: Atenção
 var DIAS_RISCO = 365;      // 181 a 365: Em risco · acima disso: Perdido
 // Menores de idade: ano das viagens da agenda (para calcular a idade no dia do passeio) e pasta das autorizações no Drive
-var ANO_VIAGENS = 2027;
+var ANO_VIAGENS = 0;   // 0 = automático: o ano de cada viagem é o da data mais perto de hoje (a agenda só tem dia/mês)
 var PASTA_AUTORIZACOES = 'Bora Ali - Autorizações de menores';
 var COR_MENOR = '#ffe8d6';
 // =====================
@@ -319,7 +319,7 @@ function doGet(e) {
   var prm = (e && e.parameter) || {};
   if (prm.acao === 'status') return json_(statusDaReserva_(String(prm.codigo || '')));
   if (prm.acao === 'contrato') return json_(contratoParaSite_(String(prm.codigo || ''), String(prm.k || '')));
-  var viagens = lerLinhasAgenda_().map(viagemParaSite_);
+  var viagens = lerLinhasAgenda_().filter(function (v) { return !viagemJaPassou_(v.data); }).map(viagemParaSite_);
   var ocupadas = {};
   var r = ss.getSheetByName(ABA_RESERVAS);
   if (r && r.getLastRow() > 1) {
@@ -843,11 +843,27 @@ var AUT_ = (function () {
   function dataBr(v) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (v || ''); }
 
   // idade no dia do passeio ("16/01", "30 e 31/01", "06 a 09/02")
+  // a agenda escreve só dia/mês ("02/01"): o ano é o da data mais perto de hoje (até 6 meses para trás ou para a frente)
+  function anoDe(dia, mes, hoje) {
+    hoje = hoje || new Date();
+    var y = hoje.getFullYear(), d = new Date(y, mes - 1, dia), meio = 183 * 86400000;
+    if (d - hoje < -meio) y++; else if (d - hoje > meio) y--;
+    return y;
+  }
+  // último dia da viagem ("30 e 31/01" -> 31/01, "06 a 09/02" -> 09/02, "30/01 a 01/02" -> 01/02), como Date
+  function fimDe(dataViagem, hoje) {
+    var t = String(dataViagem || ''), todas = t.match(/\d{1,2}\/\d{1,2}/g);
+    if (!todas) return null;
+    var u = todas[todas.length - 1].split('/'), dia = +u[0], mes = +u[1];
+    if (todas.length === 1) { var m = /(\d{1,2})\s*(?:a|e|-|até)\s*(\d{1,2})\/(\d{1,2})/i.exec(t); if (m) dia = +m[2]; }
+    return new Date(anoDe(dia, mes, hoje), mes - 1, dia, 23, 59, 59);
+  }
   function idade(nascIso, dataViagem, ano) {
     var n = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nascIso || '');
     var d = /(\d{1,2})(?:\D+\d{1,2})?\/(\d{1,2})/.exec(dataViagem || '');
     if (!n) return null;
-    var y = +(ano || new Date().getFullYear()), mes = d ? +d[2] : new Date().getMonth() + 1, dia = d ? +d[1] : new Date().getDate();
+    var mes = d ? +d[2] : new Date().getMonth() + 1, dia = d ? +d[1] : new Date().getDate();
+    var y = +(ano || anoDe(dia, mes));
     var a = y - +n[1];
     if (mes < +n[2] || (mes === +n[2] && dia < +n[3])) a--;
     return a;
@@ -913,7 +929,7 @@ var AUT_ = (function () {
     '.ap-line{border-top:1px solid #111;margin-bottom:4px}' +
     '.ap-firma{width:200px;height:110px;border:1px dashed #777;color:#777;font-size:9pt;text-align:center;vertical-align:middle;padding:6px}' +
     '.ap-note{margin-top:22px !important;border:1px solid #F47B20;background:#FFF8F1;padding:8px 10px;font-size:10.5pt}';
-  return { VINCULOS: VINCULOS, PAPEIS: PAPEIS, VIAJA_COM: VIAJA_COM, idade: idade, precisaResp: precisaResp, exigeFirma: exigeFirma, texto: texto, html: html, CSS: CSS };
+  return { VINCULOS: VINCULOS, PAPEIS: PAPEIS, VIAJA_COM: VIAJA_COM, idade: idade, anoDe: anoDe, fimDe: fimDe, precisaResp: precisaResp, exigeFirma: exigeFirma, texto: texto, html: html, CSS: CSS };
 })();
 
 // ======================================================================
@@ -1026,7 +1042,7 @@ function conferirPagamentosMenu() {
   SpreadsheetApp.getUi().alert((tokenMP_() ? 'Sinais pagos agora: ' + (r.pagos.join(', ') || 'nenhum') + '\n' : '') +
     'Prazos vencidos (vaga liberada): ' + (r.vencidos.join(', ') || 'nenhum'));
 }
-function conferirPagamentosAgendado() { conferirPagamentos(true); }
+function conferirPagamentosAgendado() { conferirPagamentos(true); try { desativarViagensPassadas_(false); } catch (e) { /* segue */ } }
 function ativarConferenciaPagamentos() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'conferirPagamentosAgendado') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('conferirPagamentosAgendado').timeBased().everyMinutes(10).create();
@@ -1409,6 +1425,23 @@ function lerLinhasAgenda_(incluirInativas) {
     });
   });
   return out;
+}
+
+// viagem cujo último dia já passou (some do site no dia seguinte)
+function viagemJaPassou_(data) { var f = AUT_.fimDe(data); return !!f && f < new Date(); }
+// Uma vez por dia: viagens que já aconteceram ficam com ativo = "não" na Agenda (o histórico continua lá)
+function desativarViagensPassadas_(forcar) {
+  var p = PropertiesService.getScriptProperties(), hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
+  if (!forcar && p.getProperty('AGENDA_LIMPA_EM') === hoje) return 0;
+  p.setProperty('AGENDA_LIMPA_EM', hoje);
+  var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA);
+  if (!a || a.getLastRow() < 2) return 0;
+  var m = mapaAgenda_(a), n = 0;
+  if (!m.ativo || !m.data) return 0;
+  lerLinhasAgenda_(false).forEach(function (v) {
+    if (viagemJaPassou_(v.data)) { a.getRange(v.linha, m.ativo).setValue('não'); n++; }
+  });
+  return n;
 }
 
 // "5 a 8 = 50%; 9 a 11 = 199,99; 3 = 0" -> faixas
@@ -1803,8 +1836,10 @@ function sincronizarFotosPastas(soId) {
   var cols = [1, 2, 3, 4, 5].map(function (k) { return m['foto' + k]; });
   var tudo = a.getRange(1, 1, a.getLastRow(), a.getLastColumn()).getDisplayValues();
   var raiz = pastaRaizFotos_(), mapa = pastasDasViagens_(raiz), props = PropertiesService.getScriptProperties(), mudou = 0;
+  // só viagens ativas (as que já passaram ficam com ativo = "não" e não gastam tempo); um id pedido sempre entra
   lerLinhasAgenda_(true).forEach(function (v) {
-    if (typeof soId === 'string' && soId && v.id !== soId) return;
+    if (typeof soId === 'string' && soId) { if (v.id !== soId) return; }
+    else if (v.ativo === 'não' || v.ativo === 'nao') return;
     var pasta = pastaDaViagem_(raiz, mapa, v);
     var links = fotosDaPasta_(pasta).map(function (x) {
       try { if (x.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) x.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { /* segue */ }

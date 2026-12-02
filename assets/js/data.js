@@ -63,7 +63,7 @@ window.BORA_CONFIG = {
   avisoVagas: 10,
 
   // CRIANÇAS (regra geral; cada viagem pode ter a sua no campo "criancas")
-  anoAgenda: 2027,          // ano das viagens da agenda, para calcular a idade no dia do passeio
+  anoAgenda: null,          // null = automático (o ano de cada viagem é o da data mais perto de hoje). Só preencha para forçar um ano.
   criancaIsentaAte: 4,      // até esta idade, viaja no colo e não paga
   // Desconto geral para uma faixa de idade (ex.: { de: 5, ate: 8, percentual: 20 }).
   // Deixe null: no Instagram não há desconto geral; só algumas viagens têm valor infantil próprio.

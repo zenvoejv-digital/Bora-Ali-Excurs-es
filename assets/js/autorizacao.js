@@ -21,11 +21,27 @@
   function dataBr(v) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] : (v || ''); }
 
   // idade no dia do passeio ("16/01", "30 e 31/01", "06 a 09/02")
+  // a agenda escreve só dia/mês ("02/01"): o ano é o da data mais perto de hoje (até 6 meses para trás ou para a frente)
+  function anoDe(dia, mes, hoje) {
+    hoje = hoje || new Date();
+    var y = hoje.getFullYear(), d = new Date(y, mes - 1, dia), meio = 183 * 86400000;
+    if (d - hoje < -meio) y++; else if (d - hoje > meio) y--;
+    return y;
+  }
+  // último dia da viagem ("30 e 31/01" -> 31/01, "06 a 09/02" -> 09/02, "30/01 a 01/02" -> 01/02), como Date
+  function fimDe(dataViagem, hoje) {
+    var t = String(dataViagem || ''), todas = t.match(/\d{1,2}\/\d{1,2}/g);
+    if (!todas) return null;
+    var u = todas[todas.length - 1].split('/'), dia = +u[0], mes = +u[1];
+    if (todas.length === 1) { var m = /(\d{1,2})\s*(?:a|e|-|até)\s*(\d{1,2})\/(\d{1,2})/i.exec(t); if (m) dia = +m[2]; }
+    return new Date(anoDe(dia, mes, hoje), mes - 1, dia, 23, 59, 59);
+  }
   function idade(nascIso, dataViagem, ano) {
     var n = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nascIso || '');
     var d = /(\d{1,2})(?:\D+\d{1,2})?\/(\d{1,2})/.exec(dataViagem || '');
     if (!n) return null;
-    var y = +(ano || new Date().getFullYear()), mes = d ? +d[2] : new Date().getMonth() + 1, dia = d ? +d[1] : new Date().getDate();
+    var mes = d ? +d[2] : new Date().getMonth() + 1, dia = d ? +d[1] : new Date().getDate();
+    var y = +(ano || anoDe(dia, mes));
     var a = y - +n[1];
     if (mes < +n[2] || (mes === +n[2] && dia < +n[3])) a--;
     return a;
@@ -108,6 +124,6 @@
     setTimeout(fim, 1500);
   }
 
-  window.BoraAut = { VINCULOS: VINCULOS, PAPEIS: PAPEIS, VIAJA_COM: VIAJA_COM, idade: idade, ehMenor: ehMenor, precisaResp: precisaResp,
+  window.BoraAut = { VINCULOS: VINCULOS, PAPEIS: PAPEIS, VIAJA_COM: VIAJA_COM, idade: idade, anoDe: anoDe, fimDe: fimDe, ehMenor: ehMenor, precisaResp: precisaResp,
     exigeFirma: exigeFirma, quemAssina: quemAssina, texto: texto, html: html, imprimir: imprimir, dataBr: dataBr };
 })();
