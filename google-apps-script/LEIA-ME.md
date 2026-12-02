@@ -83,7 +83,7 @@ Tudo o que aparece nos cards do site sai da aba **Agenda**. Mudou na planilha, o
 **Fotos, do jeito mais fácil: uma pasta por viagem.** No Google Drive há a pasta **"Bora Ali - Fotos do site"**, com uma pasta para cada viagem da Agenda (ex.: *Ilhabela - 02/01*).
 - **Pelo celular:** na galeria, escolha as fotos › **Compartilhar › Drive** › escolha a pasta da viagem. **Pelo computador:** arraste as fotos para a pasta.
 - Até 5 fotos por viagem. A ordem segue o nome do arquivo (ex.: `1 capa.jpg`, `2.jpg`…); a primeira é a capa. Para tirar uma foto do site, apague-a da pasta.
-- As fotos entram no site sozinhas a cada 10 minutos (menu **Agenda do site › Pastas de fotos: atualizar sozinho**, ligado uma vez). Para ver na hora: **Pastas de fotos: criar e atualizar agora**.
+- As fotos entram no site sozinhas a cada 30 minutos (menu **Agenda do site › Pastas de fotos: atualizar sozinho**, ligado uma vez). Para ver na hora: **Pastas de fotos: criar e atualizar agora**.
 - Viagem nova, outro destino ou outra data na Agenda: a pasta dela é criada ou renomeada na hora.
 - Se a pasta da viagem tiver fotos, ela manda nas colunas *foto 1* a *foto 5*. Se a pasta estiver vazia, valem os links colados à mão.
 - Outra pessoa vai colocar fotos com a conta dela? **Pastas de fotos: liberar para alguém (e-mail)**.

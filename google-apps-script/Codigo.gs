@@ -299,12 +299,27 @@ function doPost(e) {
     var linhaContratante = sh.getLastRow() + 1;
     sh.getRange(linhaContratante, 1, linhas.length, CAB_RESERVAS.length).setValues(linhas);
     sh.getRange(linhaContratante, COL_PRAZO).setNumberFormat('dd/mm/yyyy hh:mm');
+    // duas pessoas pegando a última vaga ao mesmo tempo: a reserva entra, mas fica marcada para o gestor ver
+    try {
+      var lim = null;
+      lerLinhasAgenda_(true).some(function (x) { if (x.id === String(v.id)) { lim = x.vagas; return true; } return false; });
+      if (lim != null) {
+        var ocup = 0;
+        sh.getRange(2, 3, sh.getLastRow() - 1, 2).getValues().forEach(function (x) { if (x[1] === String(v.id) && SEM_VAGA.indexOf(x[0]) < 0) ocup++; });
+        if (ocup > lim) {
+          var obs = sh.getRange(linhaContratante, 24);
+          obs.setValue(String(obs.getValue() || '') + ' [ATENÇÃO: passou do limite de vagas (' + ocup + ' de ' + lim + '). Confirme com o cliente.]')
+            .setBackground('#FDE2E1').setFontColor('#8A1C1C').setFontWeight('bold');
+        }
+      }
+    } catch (errVaga) { /* a reserva já foi gravada */ }
     // link de pagamento do sinal, que vence junto com o prazo
     var linkPag = '';
     try { linkPag = criarLinkPagamento_(d, Number(p.sinal) || 0, prazo); } catch (errLink) { linkPag = ''; }
     if (linkPag) sh.getRange(linhaContratante, COL_LINKPAG).setValue(linkPag);
     // menores: destaca e gera a autorização em PDF no Drive
     try { prepararMenores_(sh, [d.codigo], false); } catch (errMenor) { /* a reserva já foi gravada; a autorização pode ser gerada pelo menu */ }
+    limparCacheAgenda_();
     return json_({ ok: true, codigo: d.codigo, prazo: prazo.toISOString(), link: linkPag });
   } catch (err) {
     return json_({ ok: false });
@@ -314,11 +329,16 @@ function doPost(e) {
 }
 
 // ---------- entrega agenda e vagas ocupadas para o site (sem dados pessoais) ----------
+var CHAVE_CACHE_AGENDA = 'agenda-site';
+function limparCacheAgenda_() { try { CacheService.getScriptCache().remove(CHAVE_CACHE_AGENDA); } catch (e) { /* segue */ } }
 function doGet(e) {
   var ss = SpreadsheetApp.getActive();
   var prm = (e && e.parameter) || {};
   if (prm.acao === 'status') return json_(statusDaReserva_(String(prm.codigo || '')));
   if (prm.acao === 'contrato') return json_(contratoParaSite_(String(prm.codigo || ''), String(prm.k || '')));
+  // agenda e vagas ficam guardadas 2 minutos (o cache é limpo sempre que algo muda): aguenta picos de visitas
+  var cache = CacheService.getScriptCache(), guardado = cache.get(CHAVE_CACHE_AGENDA);
+  if (guardado) return ContentService.createTextOutput(guardado).setMimeType(ContentService.MimeType.JSON);
   var viagens = lerLinhasAgenda_().filter(function (v) { return !viagemJaPassou_(v.data); }).map(viagemParaSite_);
   var ocupadas = {};
   var r = ss.getSheetByName(ABA_RESERVAS);
@@ -328,7 +348,9 @@ function doGet(e) {
       ocupadas[x[1]] = (ocupadas[x[1]] || 0) + 1;
     });
   }
-  return json_({ ok: true, viagens: viagens, ocupadas: ocupadas });
+  var saida = JSON.stringify({ ok: true, viagens: viagens, ocupadas: ocupadas });
+  try { if (saida.length < 90000) cache.put(CHAVE_CACHE_AGENDA, saida, 120); } catch (e) { /* sem cache */ }
+  return ContentService.createTextOutput(saida).setMimeType(ContentService.MimeType.JSON);
 }
 
 // ---------- lista de embarque de uma viagem ----------
@@ -1035,6 +1057,7 @@ function conferirPagamentos(silencioso) {
       res.vencidos.push(codigo);
     }
   });
+  if (res.vencidos.length || res.pagos.length) limparCacheAgenda_();
   return res;
 }
 function conferirPagamentosMenu() {
@@ -1092,6 +1115,7 @@ function statusDaReserva_(codigo) {
 function onEdit(e) {
   if (!e || !e.range) return;
   var sh = e.range.getSheet();
+  if (sh.getName() === ABA_AGENDA || sh.getName() === ABA_RESERVAS) limparCacheAgenda_();
   if (sh.getName() === ABA_AGENDA) { try { aoEditarAgenda_(sh, e.range); } catch (er) { /* segue */ } return; }
   if (sh.getName() !== ABA_RESERVAS || e.range.getColumn() > 3 || e.range.getLastColumn() < 3) return;
   var r0 = Math.max(2, e.range.getRow()), r1 = e.range.getLastRow();
@@ -1441,6 +1465,7 @@ function desativarViagensPassadas_(forcar) {
   lerLinhasAgenda_(false).forEach(function (v) {
     if (viagemJaPassou_(v.data)) { a.getRange(v.linha, m.ativo).setValue('não'); n++; }
   });
+  if (n) limparCacheAgenda_();
   return n;
 }
 
@@ -1859,9 +1884,17 @@ function sincronizarFotosPastas(soId) {
       props.setProperty(chave, '[]');
     }
   });
+  if (mudou) limparCacheAgenda_();
   return mudou;
 }
-function sincronizarFotosAgendado() { sincronizarFotosPastas(); }
+// roda no máximo a cada 30 minutos (contas Google gratuitas têm ~90 min/dia de rotinas automáticas);
+// mudanças na Agenda já são aplicadas na hora pelo aoEditarAgendaPastas
+function sincronizarFotosAgendado() {
+  var p = PropertiesService.getScriptProperties(), ult = +(p.getProperty('FOTOS_SINC_EM') || 0);
+  if (Date.now() - ult < 28 * 60000) return;
+  p.setProperty('FOTOS_SINC_EM', String(Date.now()));
+  sincronizarFotosPastas();
+}
 
 // a viagem mudou na Agenda (nova, outro destino ou outra data): a pasta acompanha na hora
 function aoEditarAgendaPastas(e) {
@@ -1874,7 +1907,7 @@ function aoEditarAgendaPastas(e) {
   Utilities.sleep(1500); // dá tempo do id ser criado sozinho numa viagem nova
   var r0 = Math.max(2, e.range.getRow()), r1 = e.range.getLastRow();
   var ids = a.getRange(r0, m.id, r1 - r0 + 1, 1).getDisplayValues().map(function (r) { return r[0]; }).filter(String);
-  ids.forEach(function (id) { try { sincronizarFotosPastas(id); } catch (er) { /* a conferência de 10 em 10 minutos pega */ } });
+  ids.forEach(function (id) { try { sincronizarFotosPastas(id); } catch (er) { /* a conferência de 30 em 30 minutos pega */ } });
 }
 
 function criarPastasFotos() {
@@ -1892,10 +1925,10 @@ function ativarFotosAutomaticas() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (['sincronizarFotosAgendado', 'aoEditarAgendaPastas'].indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
-  ScriptApp.newTrigger('sincronizarFotosAgendado').timeBased().everyMinutes(10).create();
+  ScriptApp.newTrigger('sincronizarFotosAgendado').timeBased().everyMinutes(30).create();
   ScriptApp.newTrigger('aoEditarAgendaPastas').forSpreadsheet(SpreadsheetApp.getActive()).onEdit().create();
   sincronizarFotosPastas();
-  var msg = 'Pronto! As fotos das pastas vão para o site sozinhas a cada 10 minutos. E quando uma viagem mudar na Agenda (viagem nova, outro destino ou data), a pasta dela é criada ou renomeada na hora.';
+  var msg = 'Pronto! As fotos das pastas vão para o site sozinhas a cada 30 minutos. E quando uma viagem mudar na Agenda (viagem nova, outro destino ou data), a pasta dela é criada ou renomeada na hora.';
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); }
 }
 function liberarPastasFotos() {
