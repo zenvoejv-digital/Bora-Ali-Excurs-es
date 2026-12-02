@@ -17,7 +17,9 @@ Feito só com HTML, CSS e JavaScript, sem build e sem dependências. Pronto para
 index.html              página principal
 404.html                página de "não encontrado"
 vercel.json             configuração da Vercel (URLs limpas, cache, cabeçalhos)
-_headers                mesma configuração, para o Cloudflare Pages
+_headers                mesma configuração, para a Cloudflare
+wrangler.toml           configuração da Cloudflare (404 e arquivos estáticos)
+.vercelignore / .assetsignore  arquivos internos que não são publicados
 robots.txt
 favicon.ico
 apple-touch-icon.png
@@ -64,14 +66,11 @@ As categorias aceitas são `fds`, `praia`, `parques`, `natureza` e `passeios`. E
 
 Depois de ter o domínio, vale trocar no `index.html` o `og:image` para o endereço completo (ex.: `https://boraaliexcursoes.com.br/assets/img/og-image.jpg`), para a imagem aparecer certinho quando o link for compartilhado no WhatsApp.
 
-## Publicar no Cloudflare Pages (alternativa)
+## Publicar na Cloudflare (Workers)
 
-O site funciona igual no Cloudflare Pages: o arquivo `_headers` faz o papel do `vercel.json`, a `404.html` é usada sozinha e os links sem `.html` funcionam por padrão.
+O site também está na Cloudflare, publicado direto do GitHub (Workers Builds): cada `git push` na `main` publica de novo. O arquivo `wrangler.toml` diz à Cloudflare para mostrar a `404.html` em endereços que não existem, e o `.assetsignore` impede que arquivos internos (README, código da planilha) sejam publicados. Na Vercel, o `.vercelignore` faz o mesmo.
 
-1. No painel da Cloudflare, abra **Workers & Pages › Create › Pages › Connect to Git** e escolha este repositório.
-2. **Framework preset:** `None`. **Build command:** deixe vazio. **Build output directory:** `/`.
-3. Clique em **Save and Deploy**. Cada `git push` na `main` publica de novo.
-4. Para o domínio próprio, abra **Custom domains** no projeto e siga as instruções de DNS que aparecem.
+Para o domínio próprio na Cloudflare: no painel, abra o projeto **bora-ali-excurs-es › Settings › Domains & Routes › Add › Custom domain** e siga as instruções de DNS.
 
 ## Modo demonstração
 
