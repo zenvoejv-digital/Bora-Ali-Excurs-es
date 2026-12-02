@@ -1946,7 +1946,7 @@ function liberarPastasFotos() {
 // um link exclusivo da reserva, lê o contrato já preenchido e assina pelo site.
 // O PDF assinado fica no Drive da agência e a aba Reservas marca "Assinado".
 // ======================================================================
-var SITE_URL = 'https://bora-ali-excursoes1.vercel.app';   // troque pelo domínio quando tiver
+var SITE_URL = 'https://bora-ali-excurs-es.zenvoejv.workers.dev';   // troque pelo domínio quando ele ativar
 var PASTA_CONTRATOS = 'Bora Ali - Contratos assinados';
 var CNPJ_AGENCIA = '31.895.417/0001-93';
 var ENDERECO_AGENCIA = 'Marechal Deodoro, 1117 – Vila Nova, Salto/SP.';
