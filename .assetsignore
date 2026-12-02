@@ -3,7 +3,7 @@
 .gitignore
 .assetsignore
 .vercelignore
-wrangler.jsonc
+wrangler.toml
 vercel.json
 README.md
 google-apps-script
