@@ -2034,11 +2034,12 @@ function assinarContrato_(x) {
   var corpo = contratoHtml_(d, imagem);
   var hash = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, corpo, Utilities.Charset.UTF_8));
   var dia = Utilities.formatDate(agora, 'America/Sao_Paulo', 'd'), mes = MES_EXTENSO_[+Utilities.formatDate(agora, 'America/Sao_Paulo', 'M') - 1], ano = Utilities.formatDate(agora, 'America/Sao_Paulo', 'yyyy');
-  var assin = '<p style="margin-top:18px">' + CIDADE_CONTRATO + ', ' + dia + ' de ' + mes + ' de ' + ano + '.</p>' +
-    '<table style="width:100%;margin-top:10px"><tr><td style="width:50%;text-align:center;vertical-align:bottom">' +
-    '<img src="' + png + '" style="max-width:260px;max-height:110px"><br>________________________________<br>Assinatura do contratante<br><b>' + esc_(d.nome) + '</b></td>' +
-    '<td style="width:50%;text-align:center;vertical-align:bottom"><br><br>________________________________<br>BORA ALI EXCURSÕES<br>CNPJ ' + CNPJ_AGENCIA + '</td></tr></table>' +
-    '<div style="margin-top:22px;border:1px solid #9fb3c8;border-radius:6px;padding:10px 12px;font-size:9pt;color:#33445A">' +
+  var assin = '<div style="page-break-inside:avoid;margin-top:16px">' +
+    '<p>' + CIDADE_CONTRATO + ', ' + dia + ' de ' + mes + ' de ' + ano + '.</p>' +
+    '<div style="page-break-inside:avoid;margin-top:10px"><img src="' + png + '" style="max-width:240px;max-height:100px"><br>' +
+    '______________________________________<br>Assinatura do contratante<br><b>' + esc_(d.nome) + '</b></div>' +
+    '<div style="page-break-inside:avoid;margin-top:26px">______________________________________<br>BORA ALI EXCURSÕES<br>CNPJ ' + CNPJ_AGENCIA + '</div></div>' +
+    '<div style="page-break-inside:avoid;margin-top:22px;border:1px solid #9fb3c8;border-radius:6px;padding:10px 12px;font-size:9pt;color:#33445A">' +
     '<b>Registro da assinatura eletrônica</b><br>' +
     'Assinado pelo site em ' + quando + ' (horário de Brasília), pelo link exclusivo da reserva ' + esc_(codigo) + ' enviado ao WhatsApp ' + esc_(d.telefone) + '.<br>' +
     'Nome digitado: ' + esc_(nomeDig) + ' · CPF do cadastro: ' + esc_(d.cpf || '—') + '<br>' +
