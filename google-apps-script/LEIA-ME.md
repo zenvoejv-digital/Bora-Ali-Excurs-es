@@ -145,10 +145,10 @@ Mudar o status na linha do **contratante** vale para a reserva inteira (por exem
 
 ## Contrato digital (assinado pelo celular)
 
-Quando o Status de uma reserva vira **Sinal pago** ou **Pago**, a mensagem de confirmação do WhatsApp (coluna "Confirmação ao cliente") já vai com o **link do contrato** daquela reserva. O cliente abre no celular, lê o contrato **já preenchido** com os dados da reserva, escolhe se autoriza o uso de imagem, digita o nome, assina com o dedo e marca que aceita os termos.
+Quando o Status de uma reserva vira **Sinal pago** ou **Pago**, a mensagem de confirmação do WhatsApp (coluna "Confirmação ao cliente") já vai com o **link do contrato** daquela reserva. O cliente abre no celular, lê o contrato **já preenchido** com os dados da reserva, digita o nome, assina com o dedo e marca que aceita os termos.
 
 - Na aba **Reservas**, a coluna **Contrato** mostra "Aguardando assinatura" (com o link) e depois **"Assinado ✓"**. A coluna **Contrato assinado em** guarda a data e a hora, e **Contrato (PDF)** abre o contrato assinado.
-- Os PDFs ficam na pasta **"Bora Ali - Contratos assinados"** do Google Drive da agência (privada). Cada PDF tem a assinatura, a escolha de imagem e um registro da assinatura eletrônica: data e hora, nome digitado, CPF do cadastro, WhatsApp da reserva e um código de conferência do texto.
+- Os PDFs ficam na pasta **"Bora Ali - Contratos assinados"** do Google Drive da agência (privada). Cada PDF tem a assinatura e um registro da assinatura eletrônica: data e hora, nome digitado, CPF do cadastro, WhatsApp da reserva e um código de conferência do texto.
 - O cliente pode baixar a própria cópia em PDF na hora (botão "Baixar minha cópia").
 - Cada link tem uma chave própria da reserva: sem ela, ninguém abre o contrato. O contrato só abre depois do pagamento confirmado.
 - Se o contratante for menor de idade, quem aparece e assina é o responsável cadastrado.

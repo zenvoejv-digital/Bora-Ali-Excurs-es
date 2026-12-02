@@ -1170,7 +1170,7 @@ function confirmarReserva_(sh, codigo, status) {
     '*Código:* ' + codigo + '\n*Destino:* ' + c[4] + '\n*Data:* ' + c[5] + '\n*Embarque:* ' + c[15] + '\n*Passageiros:* ' + nomes.join(', ') +
     (status === 'Pago' ? '' : '\n\nO restante (' + brl_(numero_(c[21]) - numero_(c[22])) + ') deve ser pago antes do passeio.') +
     '\nO horário de embarque chega por aqui antes da viagem. Qualquer dúvida, é só chamar!';
-  // contrato: link exclusivo desta reserva para ler, autorizar (ou não) o uso de imagem e assinar
+  // contrato: link exclusivo desta reserva para ler e assinar
   var assinado = String(c[COL_CT_EM - 1] || '').trim();
   if (!assinado) {
     var linkCt = linkContrato_(codigo);
@@ -2044,7 +2044,7 @@ var CLAUSULAS_ = [
   ['10. CONDUTA DURANTE A VIAGEM', 'O passageiro deverá respeitar os demais participantes, motoristas, guias e equipe da agência, bem como as regras dos estabelecimentos visitados e as orientações de segurança. Não serão toleradas agressões, assédio, discriminação ou comportamentos que coloquem em risco a integridade do grupo.'],
   ['11. PROTEÇÃO DE DADOS PESSOAIS', 'Os dados pessoais fornecidos serão utilizados para a execução dos serviços contratados, organização da viagem e cumprimento das obrigações legais, podendo ser compartilhados com fornecedores quando necessário para essas finalidades.']
 ];
-function contratoHtml_(d, imagem) {
+function contratoHtml_(d) {
   var e = esc_;
   function campo(rot, val) { return '<p class="ct-campo"><b>' + rot + ':</b> ' + e(val) + '</p>'; }
   var h = '<div class="ct">' +
@@ -2061,11 +2061,8 @@ function contratoHtml_(d, imagem) {
   CLAUSULAS_.forEach(function (c) {
     h += '<h2 class="ct-s">' + c[0] + '</h2><p>' + e(c[1]).replace('{GRUPO}', d.grupoMinimo ? '<b>' + e(d.grupoMinimo) + '</b>' : '<b>(número informado pela agência)</b>') + '</p>';
   });
-  var marca = function (sim) { return imagem === (sim ? 'autorizo' : 'nao') ? '(X)' : '( &nbsp;)'; };
-  h += '<h2 class="ct-s">12. AUTORIZAÇÃO DE USO DE IMAGEM – OPCIONAL</h2>' +
-    '<p>Autorizo, de forma livre e gratuita, a utilização de minha imagem e voz, registradas durante a excursão, para divulgação institucional e promocional da BORA ALI EXCURSÕES em redes sociais, sites e materiais publicitários.</p>' +
-    (imagem ? '<p class="ct-img">' + marca(true) + ' AUTORIZO &nbsp; &nbsp; ' + marca(false) + ' NÃO AUTORIZO</p>' : '<p class="ct-img">( &nbsp;) AUTORIZO &nbsp; &nbsp; ( &nbsp;) NÃO AUTORIZO <i>(escolha abaixo)</i></p>') +
-    '<p>A autorização poderá ser revogada mediante solicitação à agência. A não autorização não impede a participação na viagem. No caso de menores, a autorização deverá ser concedida pelo responsável legal.</p>' +
+  h += '<h2 class="ct-s">12. REGISTROS FOTOGRÁFICOS E DIREITO DE IMAGEM</h2>' +
+    '<p>O contratante declara estar ciente de que, durante as excursões realizadas pela BORA ALI EXCURSÕES, poderão ocorrer registros fotográficos e audiovisuais das atividades, passeios, destinos e momentos coletivos do grupo. Os passageiros que não desejarem participar desses registros poderão comunicar sua preferência à equipe responsável. A agência respeitará a privacidade, a honra e a integridade dos passageiros, solicitando autorização específica para a utilização promocional de imagens em que sejam identificáveis. Eventuais solicitações de retirada de imagens poderão ser encaminhadas pelos canais oficiais de atendimento da agência, respeitando-se a legislação vigente.</p>' +
     '<p>O contratante declara ter lido, compreendido e aceitado as condições deste contrato, recebendo uma cópia do documento.</p></div>';
   return h;
 }
@@ -2076,7 +2073,7 @@ function contratoParaSite_(codigo, k) {
   var d = dadosContrato_(codigo);
   if (!d) return { ok: false, motivo: 'reserva' };
   if (d.status !== 'Sinal pago' && d.status !== 'Pago') return { ok: false, motivo: 'pagamento' };
-  return { ok: true, codigo: codigo, nome: d.nome, html: contratoHtml_(d, ''),
+  return { ok: true, codigo: codigo, nome: d.nome, html: contratoHtml_(d),
     assinado: d.assinadoEm ? Utilities.formatDate(d.assinadoEm, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm") : '' };
 }
 
@@ -2088,10 +2085,8 @@ function assinarContrato_(x) {
   if (!d) return { ok: false, motivo: 'reserva' };
   if (d.status !== 'Sinal pago' && d.status !== 'Pago') return { ok: false, motivo: 'pagamento' };
   if (d.assinadoEm) return { ok: true, ja: true, assinado: Utilities.formatDate(d.assinadoEm, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm") };
-  var imagem = x.imagem === 'autorizo' || x.imagem === 'nao' ? x.imagem : '';
   var nomeDig = String(x.nome || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   var png = String(x.assinatura || '');
-  if (!imagem) return { ok: false, motivo: 'imagem' };
   if (x.aceite !== true) return { ok: false, motivo: 'aceite' };
   // o nome digitado precisa bater com o do contratante (primeiro e último nome, sem ligar para acentos)
   var a = normNome_(nomeDig).split(' '), b = normNome_(d.nome).split(' ');
@@ -2099,7 +2094,7 @@ function assinarContrato_(x) {
   if (!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(png) || png.length > 400000) return { ok: false, motivo: 'assinatura' };
   var agora = new Date();
   var quando = Utilities.formatDate(agora, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm:ss");
-  var corpo = contratoHtml_(d, imagem);
+  var corpo = contratoHtml_(d);
   var hash = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, corpo, Utilities.Charset.UTF_8));
   var dia = Utilities.formatDate(agora, 'America/Sao_Paulo', 'd'), mes = MES_EXTENSO_[+Utilities.formatDate(agora, 'America/Sao_Paulo', 'M') - 1], ano = Utilities.formatDate(agora, 'America/Sao_Paulo', 'yyyy');
   var assin = '<div style="page-break-inside:avoid;margin-top:16px">' +
@@ -2111,19 +2106,19 @@ function assinarContrato_(x) {
     '<b>Registro da assinatura eletrônica</b><br>' +
     'Assinado pelo site em ' + quando + ' (horário de Brasília), pelo link exclusivo da reserva ' + esc_(codigo) + ' enviado ao WhatsApp ' + esc_(d.telefone) + '.<br>' +
     'Nome digitado: ' + esc_(nomeDig) + ' · CPF do cadastro: ' + esc_(d.cpf || '—') + '<br>' +
-    'Uso de imagem: ' + (imagem === 'autorizo' ? 'AUTORIZO' : 'NÃO AUTORIZO') + ' · Aceite dos termos: sim<br>' +
+    'Aceite dos termos: sim<br>' +
     'Navegador: ' + esc_(String(x.ua || '').slice(0, 220)) + '<br>' +
     'Código de conferência do texto (SHA-256): ' + hash + '</div>';
   var doc = '<html><head><meta charset="utf-8"><style>body{font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;line-height:1.45;color:#111}' +
     '.ct-t{text-align:center;font-size:15pt;margin:0}.ct-st{text-align:center;font-weight:bold;margin:2px 0 4px}.ct-cod{text-align:center;color:#55657A;margin:0 0 10px}' +
-    '.ct-s{font-size:10.5pt;margin:12px 0 3px}.ct-campo{margin:1px 0}p{margin:0 0 4px;text-align:justify}.ct-img{font-weight:bold}</style></head><body>' +
+    '.ct-s{font-size:10.5pt;margin:12px 0 3px}.ct-campo{margin:1px 0}p{margin:0 0 4px;text-align:justify}</style></head><body>' +
     corpo + assin + '</body></html>';
   var pastas = DriveApp.getFoldersByName(PASTA_CONTRATOS);
   var pasta = pastas.hasNext() ? pastas.next() : DriveApp.createFolder(PASTA_CONTRATOS);
   var nomeArq = 'Contrato ' + codigo + ' - ' + d.nome + ' - ' + Utilities.formatDate(agora, 'America/Sao_Paulo', 'yyyy-MM-dd') + '.pdf';
   var arq = pasta.createFile(Utilities.newBlob(doc, 'text/html', 'contrato.html').getAs('application/pdf').setName(nomeArq));
   var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
-  sh.getRange(d.linha, COL_CONTRATO).setValue('Assinado ✓ (imagem: ' + (imagem === 'autorizo' ? 'autoriza' : 'não autoriza') + ')').setFontColor('#14532D').setFontWeight('bold');
+  sh.getRange(d.linha, COL_CONTRATO).setValue('Assinado ✓').setFontColor('#14532D').setFontWeight('bold');
   sh.getRange(d.linha, COL_CT_EM).setValue(agora).setNumberFormat('dd/mm/yyyy hh:mm');
   sh.getRange(d.linha, COL_CT_PDF).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir contrato (PDF)').setLinkUrl(arq.getUrl()).build());
   return { ok: true, assinado: Utilities.formatDate(agora, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm"), html: corpo, hash: hash };

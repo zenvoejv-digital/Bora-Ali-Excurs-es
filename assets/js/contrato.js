@@ -107,9 +107,7 @@
 
   $('form').addEventListener('submit', function (e) {
     e.preventDefault();
-    var img = (document.querySelector('input[name="imagem"]:checked') || {}).value;
     var nome = $('nome').value.replace(/\s+/g, ' ').trim();
-    if (!img) return msg('Escolha se autoriza ou não o uso de imagem (cláusula 12).');
     var a = norm(nome).split(' '), b = norm(dados.nome).split(' ');
     if (a.length < 2 || a[0] !== b[0] || a[a.length - 1] !== b[b.length - 1]) { $('nome').focus(); return msg('Digite o nome completo do contratante: ' + dados.nome + '.'); }
     if (!rabiscou) return msg('Faça a sua assinatura no quadro.');
@@ -120,22 +118,20 @@
     var bt = $('enviar'); bt.disabled = true; bt.textContent = 'Assinando…';
     var envio = DEMO ? new Promise(function (ok) { setTimeout(function () { ok({ ok: true, assinado: agoraTxt() }); }, 700); })
       : fetch(PLANILHA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ tipo: 'assinatura', codigo: codigo, k: chave, nome: nome, imagem: img, aceite: true, assinatura: png, ua: navigator.userAgent }) })
+          body: JSON.stringify({ tipo: 'assinatura', codigo: codigo, k: chave, nome: nome, aceite: true, assinatura: png, ua: navigator.userAgent }) })
           .then(function (r) { return r.json(); });
     envio.then(function (r) {
       if (!r || !r.ok) {
         bt.disabled = false; bt.textContent = 'Assinar contrato';
         var t = { nome: 'O nome digitado não confere com o do contratante: ' + dados.nome + '.', assinatura: 'Faça a sua assinatura no quadro e tente de novo.',
-          imagem: 'Escolha se autoriza ou não o uso de imagem.', aceite: 'Marque que leu e aceita as condições.' }[r && r.motivo];
+          aceite: 'Marque que leu e aceita as condições.' }[r && r.motivo];
         return msg(t || MOTIVOS[r && r.motivo] || 'Não foi possível assinar agora. Tente de novo em instantes.');
       }
-      if (r.html) $('folha').innerHTML = r.html;      // versão com a escolha de imagem marcada
-      else marcaImagem(img);
       // bloco de assinatura para a cópia do cliente
       $('imp-img').src = png; $('imp-nome').textContent = dados.nome;
       $('imp-local').textContent = 'Salto/SP, ' + dataExtenso() + '.';
       $('imp-reg').textContent = 'Assinado eletronicamente pelo site em ' + (r.assinado || agoraTxt()) + ' · reserva ' + codigo +
-        ' · nome digitado: ' + nome + ' · uso de imagem: ' + (img === 'autorizo' ? 'AUTORIZO' : 'NÃO AUTORIZO') + (r.hash ? ' · conferência: ' + r.hash.slice(0, 16) : '');
+        ' · nome digitado: ' + nome + (r.hash ? ' · conferência: ' + r.hash.slice(0, 16) : '');
       $('assinatura-impressa').hidden = false;
       jaAssinado(r.assinado || agoraTxt());
       $('pronto').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -145,10 +141,6 @@
     });
   });
 
-  function marcaImagem(img) {
-    var p = document.querySelector('.ct-img');
-    if (p) p.innerHTML = (img === 'autorizo' ? '(X)' : '( &nbsp;)') + ' AUTORIZO &nbsp; &nbsp; ' + (img === 'nao' ? '(X)' : '( &nbsp;)') + ' NÃO AUTORIZO';
-  }
   var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
   function dataExtenso() { var d = new Date(); return d.getDate() + ' de ' + MESES[d.getMonth()] + ' de ' + d.getFullYear(); }
   function agoraTxt() { var d = new Date(), z = function (n) { return ('0' + n).slice(-2); }; return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' às ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
