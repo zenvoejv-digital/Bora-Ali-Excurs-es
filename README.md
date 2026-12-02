@@ -50,31 +50,19 @@ Edite **`assets/js/data.js`**:
 
 As categorias aceitas são `fds`, `praia`, `parques`, `natureza` e `passeios`. Em `cena`, use uma das chaves de `SCENES` em `assets/js/art.js`, ou `""` para uma cena genérica.
 
-## Publicar na Vercel
+## Onde o site está publicado
 
-1. Em [vercel.com](https://vercel.com), clique em **Add New… › Project** e importe este repositório.
-2. **Framework Preset:** `Other`. Deixe Build Command e Output Directory vazios (a raiz já é o site).
-3. Clique em **Deploy**. Cada `git push` na branch `main` publica de novo sozinho.
+O site está em **https://boraaliexcursoes.com.br** (e `www.`), na Cloudflare (Workers), publicado direto do GitHub: cada `git push` na `main` publica de novo sozinho.
 
-### Domínio próprio
-
-1. No projeto da Vercel, abra **Settings › Domains** e adicione o domínio (ex.: `boraaliexcursoes.com.br` e `www.boraaliexcursoes.com.br`).
-2. No registro do domínio (Registro.br, Hostinger etc.), crie os registros DNS que a Vercel mostrar. Normalmente:
-   - domínio raiz: registro **A** apontando para `76.76.21.21`
-   - `www`: registro **CNAME** apontando para `cname.vercel-dns.com`
-3. Aguarde a propagação. A Vercel emite o HTTPS automaticamente.
-
-Depois de ter o domínio, vale trocar no `index.html` o `og:image` para o endereço completo (ex.: `https://boraaliexcursoes.com.br/assets/img/og-image.jpg`), para a imagem aparecer certinho quando o link for compartilhado no WhatsApp.
-
-## Publicar na Cloudflare (Workers)
-
-O site também está na Cloudflare, publicado direto do GitHub (Workers Builds): cada `git push` na `main` publica de novo. O arquivo `wrangler.toml` diz à Cloudflare para mostrar a `404.html` em endereços que não existem, e o `.assetsignore` impede que arquivos internos (README, código da planilha) sejam publicados. Na Vercel, o `.vercelignore` faz o mesmo.
-
-Para o domínio próprio na Cloudflare: no painel, abra o projeto **bora-ali-excurs-es › Settings › Domains & Routes › Add › Custom domain** e siga as instruções de DNS.
+- **Domínio:** comprado na Hostinger, com os nameservers apontando para a Cloudflare (`lars.ns.cloudflare.com` e `marge.ns.cloudflare.com`). O DNS é cuidado no painel da Cloudflare.
+- **Ligação domínio ↔ site:** painel da Cloudflare › Workers e Pages › **bora-ali-excurs-es** › Domínios.
+- **`wrangler.toml`:** mostra a `404.html` em endereços que não existem. **`.assetsignore`:** impede que arquivos internos (README, código da planilha) sejam publicados.
+- **Links de contrato:** saem com o domínio (`SITE_URL` no código da planilha). Se o domínio mudar, troque ali e salve.
+- `vercel.json` e `.vercelignore` só servem se um dia o site voltar para a Vercel.
 
 ## Modo demonstração
 
-Abra o site com **`?demo=1`** no fim do endereço (ex.: `https://seusite.com.br/?demo=1`) para mostrar ao cliente as funções que dependem de dados reais: vagas e "Esgotado", Pix copia e cola e botão de avaliação, todos com dados fictícios. Nada é enviado para a planilha nesse modo, e quem abre o endereço normal não vê a demonstração.
+Abra o site com **`?demo=1`** no fim do endereço (ex.: `https://boraaliexcursoes.com.br/?demo=1`) para mostrar ao cliente as funções que dependem de dados reais: vagas e "Esgotado", Pix copia e cola e botão de avaliação, todos com dados fictícios. Nada é enviado para a planilha nesse modo, e quem abre o endereço normal não vê a demonstração.
 
 Para mostrar como a agência recebe os cadastros, abra **`/demo/planilha`**: é uma página de apresentação com dados fictícios da planilha (reservas, lista de embarque e vagas). Ela não aparece no Google.
 

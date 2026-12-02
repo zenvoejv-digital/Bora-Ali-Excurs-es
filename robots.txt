@@ -1,2 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /demo/
+
+Sitemap: https://boraaliexcursoes.com.br/sitemap.xml
