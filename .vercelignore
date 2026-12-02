@@ -1,0 +1,5 @@
+# Arquivos internos que não devem ser publicados na Vercel
+README.md
+google-apps-script
+wrangler.jsonc
+.assetsignore

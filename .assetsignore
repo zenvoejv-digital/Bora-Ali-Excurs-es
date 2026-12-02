@@ -1,0 +1,10 @@
+# Arquivos internos que não devem ser publicados na Cloudflare
+.git
+.gitignore
+.assetsignore
+.vercelignore
+wrangler.jsonc
+vercel.json
+README.md
+google-apps-script
+node_modules
