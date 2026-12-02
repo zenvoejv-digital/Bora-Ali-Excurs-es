@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contrato da viagem | Bora Ali Excursões</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;family=Inter:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/contrato.css?v=1">
+</head>
+<body>
+<header class="topo">
+  <a href="/" class="marca"><img src="/assets/img/logo-bora-ali-2x.jpg?v=3" alt="" width="44" height="44"><span>Bora Ali</span></a>
+  <span class="topo-tag">Contrato da viagem</span>
+</header>
+
+<main class="pagina">
+  <div id="carregando" class="aviso">Carregando o seu contrato…</div>
+
+  <div id="erro" class="aviso aviso-erro" hidden>
+    <h1>Não foi possível abrir o contrato</h1>
+    <p id="erro-txt">Confira se o link está completo.</p>
+    <a class="btn btn-wa" id="erro-wa" href="https://wa.me/5511974882023" target="_blank" rel="noopener">Falar com a Bora Ali no WhatsApp</a>
+  </div>
+
+  <section id="contrato" hidden>
+    <div class="intro" id="intro">
+      <h1>Olá, <span id="primeiro"></span>! 👋</h1>
+      <p>Este é o contrato da sua viagem, já preenchido com os dados da reserva. Leia com calma, escolha se autoriza o uso de imagem e assine no final.</p>
+    </div>
+    <div id="assinado-topo" class="selo-ok" hidden>✓ Contrato assinado em <span id="assinado-em"></span></div>
+
+    <article class="folha" id="folha"></article>
+    <div id="assinatura-impressa" class="assinatura-impressa" hidden>
+      <p id="imp-local"></p>
+      <div class="imp-cols">
+        <div><img id="imp-img" alt=""><div class="imp-linha"></div>Assinatura do contratante<br><b id="imp-nome"></b></div>
+        <div><div class="imp-linha"></div>BORA ALI EXCURSÕES<br>CNPJ 31.895.417/0001-93</div>
+      </div>
+      <p class="imp-reg" id="imp-reg"></p>
+    </div>
+
+    <form id="form" class="assinar" novalidate>
+      <h2>Assinatura</h2>
+
+      <fieldset class="grupo">
+        <legend>12. Uso de imagem (opcional para viajar, mas precisa escolher)</legend>
+        <label class="opcao"><input type="radio" name="imagem" value="autorizo"> <span><b>AUTORIZO</b> o uso da minha imagem e voz na divulgação da Bora Ali</span></label>
+        <label class="opcao"><input type="radio" name="imagem" value="nao"> <span><b>NÃO AUTORIZO</b> o uso da minha imagem</span></label>
+      </fieldset>
+
+      <label class="campo">
+        <span>Seu nome completo</span>
+        <input type="text" id="nome" autocomplete="name" placeholder="Digite seu nome completo" maxlength="120">
+        <small id="nome-dica">Igual ao nome do contratante no contrato.</small>
+      </label>
+
+      <div class="campo">
+        <span>Assine com o dedo (ou com o mouse)</span>
+        <div class="quadro"><canvas id="canvas" aria-label="Quadro para assinatura"></canvas><span class="linha-ass" aria-hidden="true"></span><span id="quadro-dica" class="quadro-dica">assine aqui</span></div>
+        <button type="button" class="btn-limpar" id="limpar">Limpar assinatura</button>
+      </div>
+
+      <label class="aceite"><input type="checkbox" id="aceite"> <span>Li, compreendi e aceito as condições deste contrato.</span></label>
+
+      <p id="msg" class="msg" role="alert" hidden></p>
+      <button type="submit" class="btn btn-assinar" id="enviar">Assinar contrato</button>
+      <p class="miudo">Ao assinar, registramos a data e a hora, o nome digitado e a sua assinatura. Uma cópia em PDF fica guardada com a Bora Ali.</p>
+    </form>
+
+    <div id="pronto" class="pronto" hidden>
+      <div class="pronto-ico">✓</div>
+      <h2>Contrato assinado!</h2>
+      <p>Obrigado, <span id="pronto-nome"></span>. Está tudo certo com a sua reserva <b id="pronto-cod"></b>.</p>
+      <div class="pronto-acoes">
+        <button type="button" class="btn" id="baixar">Baixar minha cópia (PDF)</button>
+        <a class="btn btn-wa" id="pronto-wa" href="https://wa.me/5511974882023" target="_blank" rel="noopener">Avisar a Bora Ali no WhatsApp</a>
+      </div>
+      <p class="miudo">Para baixar, escolha "Salvar como PDF" na janela que abrir.</p>
+    </div>
+
+  </section>
+</main>
+
+<div class="demo-faixa" id="demo-faixa" hidden>DEMONSTRAÇÃO · contrato de exemplo, nada é enviado</div>
+
+<script src="/assets/js/data.js?v=8"></script>
+<script src="/assets/js/contrato-demo.js?v=1"></script>
+<script src="/assets/js/contrato.js?v=1"></script>
+</body>
+</html>

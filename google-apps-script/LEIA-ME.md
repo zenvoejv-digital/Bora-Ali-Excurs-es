@@ -143,6 +143,21 @@ Mudar o status na linha do **contratante** vale para a reserva inteira (por exem
 
 **Confirmação automática no futuro:** o Bradesco tem uma API de Pix para empresas que avisa quando o Pix entra. Ela exige contrato com o gerente e certificado digital. Se um dia for ligada, a planilha pode marcar o Sinal pago sozinha. Hoje a confirmação é feita mudando o Status à mão.
 
+## Contrato digital (assinado pelo celular)
+
+Quando o Status de uma reserva vira **Sinal pago** ou **Pago**, a mensagem de confirmação do WhatsApp (coluna "Confirmação ao cliente") já vai com o **link do contrato** daquela reserva. O cliente abre no celular, lê o contrato **já preenchido** com os dados da reserva, escolhe se autoriza o uso de imagem, digita o nome, assina com o dedo e marca que aceita os termos.
+
+- Na aba **Reservas**, a coluna **Contrato** mostra "Aguardando assinatura" (com o link) e depois **"Assinado ✓"**. A coluna **Contrato assinado em** guarda a data e a hora, e **Contrato (PDF)** abre o contrato assinado.
+- Os PDFs ficam na pasta **"Bora Ali - Contratos assinados"** do Google Drive da agência (privada). Cada PDF tem a assinatura, a escolha de imagem e um registro da assinatura eletrônica: data e hora, nome digitado, CPF do cadastro, WhatsApp da reserva e um código de conferência do texto.
+- O cliente pode baixar a própria cópia em PDF na hora (botão "Baixar minha cópia").
+- Cada link tem uma chave própria da reserva: sem ela, ninguém abre o contrato. O contrato só abre depois do pagamento confirmado.
+- Se o contratante for menor de idade, quem aparece e assina é o responsável cadastrado.
+- Para reenviar o link: selecione a linha da reserva e use **Bora Ali › Contratos › Gerar link do contrato**.
+
+**O que vai em cada campo:** contratante, CPF e telefone vêm da reserva; destino, data, passageiros, embarque, valor total e forma de pagamento também. Por viagem, na aba **Agenda**, dá para preencher as colunas **contrato: serviços inclusos**, **contrato: não inclusos**, **contrato: grupo mínimo** e **contrato: prazo de quitação**. Vazias, valem os textos padrão do começo da parte "CONTRATO DIGITAL" do código (INCLUSOS_PADRAO, NAO_INCLUSOS_PADRAO, PRAZO_QUITACAO_PADRAO, GRUPO_MINIMO_PADRAO).
+
+**Ver como fica:** abra o site em `/contrato?demo=1` (contrato de exemplo, nada é enviado).
+
 ## Aniversariantes do mês (desconto)
 
 Quem faz aniversário no mês tem **desconto especial**, com as condições combinadas no WhatsApp.

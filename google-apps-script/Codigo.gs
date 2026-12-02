@@ -37,8 +37,10 @@ var CAB_RESERVAS = ['Recebido em', 'Código', 'Status', 'ID viagem', 'Destino', 
   'Aceita novidades', 'Valor do passageiro', 'Autorização do menor',
   'Contratante é (menor)', 'Responsável (nome)', 'Responsável é', 'Responsável (CPF)', 'Responsável (RG)', 'Responsável (telefone)',
   'Link da autorização', 'Autorização entregue', 'Responsável (nascimento)', 'Responsável (e-mail)',
-  'Prazo do sinal', 'Link de pagamento', 'Sinal pago em', 'Confirmação ao cliente', 'Aniversariante do mês'];
+  'Prazo do sinal', 'Link de pagamento', 'Sinal pago em', 'Confirmação ao cliente', 'Aniversariante do mês',
+  'Contrato', 'Contrato assinado em', 'Contrato (PDF)'];
 var COL_NIVER = 43;
+var COL_CONTRATO = 44, COL_CT_EM = 45, COL_CT_PDF = 46;
 var COL_PRAZO = 39, COL_LINKPAG = 40, COL_PAGOEM = 41, COL_CONFIRMA = 42;
 var SEM_VAGA = ['Cancelada', 'Prazo vencido'];   // status que não ocupam lugar no ônibus
 // colunas (1 = A) usadas pelas autorizações
@@ -58,6 +60,10 @@ var AGENDA_EXTRAS = [
   { k: 'foto1', h: 'foto 1', nota: 'Até 5 fotos por viagem. Use o menu Bora Ali › Agenda do site › Enviar fotos de uma viagem, ou cole aqui o link da foto (Google Drive compartilhado como "Qualquer pessoa com o link" ou link direto da imagem). A foto 1 vira a capa do card.' },
   { k: 'foto2', h: 'foto 2' }, { k: 'foto3', h: 'foto 3' }, { k: 'foto4', h: 'foto 4' }, { k: 'foto5', h: 'foto 5' },
   { k: 'descricao', h: 'descrição', nota: 'O que está incluso, horário aproximado, dicas. Aparece nas fotos e na reserva. Opcional.' },
+  { k: 'inclusos', h: 'contrato: serviços inclusos', nota: 'Vai para o contrato do cliente. Ex.: Transporte ida e volta; ingresso do parque; seguro viagem.\nVazio = "' + 'Transporte rodoviário de ida e volta."' },
+  { k: 'naoInclusos', h: 'contrato: não inclusos', nota: 'Vai para o contrato do cliente. Ex.: Alimentação; passeios opcionais.\nVazio = texto padrão (alimentação, ingressos e despesas pessoais).' },
+  { k: 'grupoMinimo', h: 'contrato: grupo mínimo', nota: 'Quantos passageiros a viagem precisa para sair (cláusula 5 do contrato). Ex.: 30.\nVazio = usa GRUPO_MINIMO_PADRAO do código.' },
+  { k: 'quitacao', h: 'contrato: prazo de quitação', nota: 'Até quando o restante deve ser pago. Ex.: Até 7 dias antes da viagem.\nVazio = usa PRAZO_QUITACAO_PADRAO do código.' },
   { k: 'reservadas', h: 'reservadas', calc: true, nota: 'Calculado sozinho: passageiros desta viagem na aba Reservas (sem Cancelada e Prazo vencido). Não digite aqui.' },
   { k: 'restantes', h: 'restantes', calc: true, nota: 'Calculado sozinho: vagas - reservadas. Não digite aqui.' }
 ];
@@ -81,6 +87,7 @@ function fx_(f, ss) {
 
 // ---------- menu ----------
 function onOpen() {
+  try { garantirColunasReservas_(); } catch (e) { /* segue */ }
   SpreadsheetApp.getUi().createMenu('Bora Ali')
     .addItem('Preparar planilha (1ª vez)', 'configurarPlanilha')
     .addSeparator()
@@ -112,6 +119,9 @@ function onOpen() {
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Pagamentos do sinal')
       .addItem('Conferir prazos agora', 'conferirPagamentosMenu')
       .addItem('Conferir prazos sozinho a cada 10 minutos', 'ativarConferenciaPagamentos'))
+    .addSubMenu(SpreadsheetApp.getUi().createMenu('Contratos')
+      .addItem('Gerar link do contrato (reserva selecionada)', 'linkContratoSelecionado')
+      .addItem('Abrir a pasta dos contratos assinados', 'abrirPastaContratos'))
     .addItem('Mensagens pós-viagem (avaliação)', 'mensagensPosViagem')
     .addToUi();
 }
@@ -177,17 +187,21 @@ function formatarBusca_(b) {
   b.getRange(5, 6, n, 1).setNumberFormat('dd/mm');
   b.getRange(5, 11, n, 1).setNumberFormat('dd/mm/yyyy');
   [22, 23, 27].forEach(function (c) { b.getRange(5, c, n, 1).setNumberFormat('"R$ "#,##0.00'); });
-  [COL_PRAZO, COL_PAGOEM].forEach(function (c) { b.getRange(5, c, n, 1).setNumberFormat('dd/mm/yyyy hh:mm'); });
+  [COL_PRAZO, COL_PAGOEM, COL_CT_EM].forEach(function (c) { b.getRange(5, c, n, 1).setNumberFormat('dd/mm/yyyy hh:mm'); });
 }
 // a fórmula que mostra o resultado fica em A5; se alguém apagar, ela volta sozinha
 function garantirFormulaBusca_(b) {
-  var atual = String(b.getRange('A5').getFormula() || '');
-  if (atual.indexOf('FILTER(') >= 0 && b.getRange('A5').getDisplayValue() !== '#ERROR!') return;
+  var atual = String(b.getRange('A5').getFormula() || ''), ultimaCol = colLetra_(CAB_RESERVAS.length);
+  // cabeçalho do resultado acompanha as colunas novas da aba Reservas
+  if (b.getMaxColumns() < CAB_RESERVAS.length) b.insertColumnsAfter(b.getMaxColumns(), CAB_RESERVAS.length - b.getMaxColumns());
+  if (b.getRange(4, CAB_RESERVAS.length).getValue() !== CAB_RESERVAS[CAB_RESERVAS.length - 1])
+    b.getRange(4, 1, 1, CAB_RESERVAS.length).setValues([CAB_RESERVAS]).setFontWeight('bold').setBackground('#0A4D8C').setFontColor('#FFFFFF');
+  if (atual.indexOf('FILTER(') >= 0 && atual.indexOf('A2:' + ultimaCol + ',') >= 0 && b.getRange('A5').getDisplayValue() !== '#ERROR!') return;
   var col = ABA_RESERVAS + '!';
   var txt = 'TRIM(B2)', dig = 'REGEXREPLACE(B2&"","\\D","")';
   b.getRange('A5:A').clearContent();
   b.getRange('A5').setFormula(fx_(
-    '=IF(' + txt + '="","",IFERROR(FILTER(' + col + 'A2:AQ,' +
+    '=IF(' + txt + '="","",IFERROR(FILTER(' + col + 'A2:' + ultimaCol + ',' +
     '(ISNUMBER(SEARCH(' + txt + ',' + col + 'B2:B&" "&' + col + 'H2:H&" "&' + col + 'J2:J&" "&' + col + 'M2:M)))+' +
     '((LEN(' + dig + ')>=4)*ISNUMBER(SEARCH(' + dig + ',REGEXREPLACE(' + col + 'J2:J&" "&' + col + 'M2:M,"\\D",""))))),' +
     '"Nada encontrado. Confira o código ou tente parte do nome."))'));
@@ -254,9 +268,12 @@ function doPost(e) {
     try { d = JSON.parse(e.postData.contents); } catch (errJson) { d = {}; }
     // aviso do banco (Mercado Pago) de que um pagamento mudou
     if (ehAvisoPagamento_(e, d)) { receberAvisoPagamento_(e, d); return json_({ ok: true }); }
+    // cliente assinou o contrato pelo site
+    if (d.tipo === 'assinatura') return json_(assinarContrato_(d));
     if (d.tipo !== 'reserva' || !/^BA-[A-Z0-9]{4,8}$/.test(String(d.codigo)) || !d.viagem || !d.contratante) return json_({ ok: false });
     var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
     // planilhas criadas antes de novas colunas ganham o cabeçalho que falta
+    garantirColunasReservas_();
     if (sh.getRange(1, CAB_RESERVAS.length).getValue() !== CAB_RESERVAS[CAB_RESERVAS.length - 1]) {
       sh.getRange(1, 1, 1, CAB_RESERVAS.length).setValues([CAB_RESERVAS]).setFontWeight('bold').setBackground('#0A4D8C').setFontColor('#FFFFFF');
       sh.getRange(2, 3, sh.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS, true).build());
@@ -278,7 +295,7 @@ function doPost(e) {
       linhas.push(base.concat(['Acompanhante de ' + c.nome, a.nome, a.rg, a.cpf, a.nascimento, a.idade, c.telefone, '', '',
         a.embarque, c.emergenciaNome, c.emergenciaTelefone, '', '', '', '', '', '', d.atendente, novidades, a.valor, a.autorizacao || ''].concat(colunasMenor_(a.menor), ['', '', '', '', niverTxt_(a.nascimento, v.data)])));
     });
-    linhas = linhas.map(function (l) { return l.map(limpa_); });
+    linhas = linhas.map(function (l) { while (l.length < CAB_RESERVAS.length) l.push(''); return l.slice(0, CAB_RESERVAS.length).map(limpa_); });
     var linhaContratante = sh.getLastRow() + 1;
     sh.getRange(linhaContratante, 1, linhas.length, CAB_RESERVAS.length).setValues(linhas);
     sh.getRange(linhaContratante, COL_PRAZO).setNumberFormat('dd/mm/yyyy hh:mm');
@@ -301,6 +318,7 @@ function doGet(e) {
   var ss = SpreadsheetApp.getActive();
   var prm = (e && e.parameter) || {};
   if (prm.acao === 'status') return json_(statusDaReserva_(String(prm.codigo || '')));
+  if (prm.acao === 'contrato') return json_(contratoParaSite_(String(prm.codigo || ''), String(prm.k || '')));
   var viagens = lerLinhasAgenda_().map(viagemParaSite_);
   var ocupadas = {};
   var r = ss.getSheetByName(ABA_RESERVAS);
@@ -1078,6 +1096,7 @@ function onEdit(e) {
 }
 
 function aplicarStatusNaReserva_(sh, codigo, status) {
+  garantirColunasReservas_();
   var n = sh.getLastRow() - 1;
   var dados = sh.getRange(2, 1, n, CAB_RESERVAS.length).getValues();
   var pago = status === 'Sinal pago' || status === 'Pago';
@@ -1111,6 +1130,13 @@ function confirmarReserva_(sh, codigo, status) {
     '*Código:* ' + codigo + '\n*Destino:* ' + c[4] + '\n*Data:* ' + c[5] + '\n*Embarque:* ' + c[15] + '\n*Passageiros:* ' + nomes.join(', ') +
     (status === 'Pago' ? '' : '\n\nO restante (' + brl_(numero_(c[21]) - numero_(c[22])) + ') deve ser pago antes do passeio.') +
     '\nO horário de embarque chega por aqui antes da viagem. Qualquer dúvida, é só chamar!';
+  // contrato: link exclusivo desta reserva para ler, autorizar (ou não) o uso de imagem e assinar
+  var assinado = String(c[COL_CT_EM - 1] || '').trim();
+  if (!assinado) {
+    var linkCt = linkContrato_(codigo);
+    texto += '\n\n📝 *Contrato da viagem:* para concluir, leia e assine o contrato pelo link abaixo (leva 1 minuto, dá para assinar com o dedo):\n' + linkCt;
+    sh.getRange(linhaC, COL_CONTRATO).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Aguardando assinatura').setLinkUrl(linkCt).build());
+  }
   var url = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(texto);
   sh.getRange(linhaC, COL_CONFIRMA).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Enviar confirmação no WhatsApp').setLinkUrl(url).build());
   try { mostrarNaBusca_(codigo, c, status); } catch (e) { /* a confirmação já foi feita */ }
@@ -1284,7 +1310,7 @@ function prepararAbaAgenda_(a) {
   a.getRange(1, 1, 1, ultima).setFontWeight('bold').setBackground('#F47B20').setFontColor('#06284D').setWrap(true).setVerticalAlignment('middle');
   // grupos de colunas com cores diferentes, para achar tudo mais rápido
   [[['valor', 'vagas'], '#1E8E5A'], [['local', 'embarques'], '#0F7C8C'], [['gratis', 'valoresCrianca', 'avisoCrianca'], '#BE185D'],
-   [['foto1', 'foto2', 'foto3', 'foto4', 'foto5', 'descricao'], '#5B3FA0']].forEach(function (g) {
+   [['foto1', 'foto2', 'foto3', 'foto4', 'foto5', 'descricao'], '#5B3FA0'], [['inclusos', 'naoInclusos', 'grupoMinimo', 'quitacao'], '#06284D']].forEach(function (g) {
     g[0].forEach(function (k) { if (m[k]) a.getRange(1, m[k]).setBackground(g[1]).setFontColor('#FFFFFF'); });
   });
   a.setRowHeight(1, 42);
@@ -1378,7 +1404,8 @@ function lerLinhasAgenda_(incluirInativas) {
       vagas: B('vagas') === '' ? null : numero_(B('vagas')), ativo: ativo,
       local: T('local'), embarques: T('embarques').split(/\s*;\s*|\n+/).filter(String),
       gratis: B('gratis') === '' ? null : numero_(B('gratis')), valoresCrianca: T('valoresCrianca'), avisoCrianca: T('avisoCrianca'),
-      fotos: fotos, descricao: T('descricao')
+      fotos: fotos, descricao: T('descricao'),
+      inclusos: T('inclusos'), naoInclusos: T('naoInclusos'), grupoMinimo: T('grupoMinimo'), quitacao: T('quitacao')
     });
   });
   return out;
@@ -1553,7 +1580,7 @@ var GRUPOS_RESERVAS = [
   [1, 3, '#06284D', 'Reserva'], [4, 7, '#0A4D8C', 'Viagem'], [8, 12, '#1E8E5A', 'Passageiro'],
   [13, 16, '#0F7C8C', 'Contato e embarque'], [17, 19, '#B42318', 'Emergência e saúde'],
   [20, 23, '#5B3FA0', 'Pagamento'], [24, 26, '#55657A', 'Outros'], [27, 27, '#5B3FA0', 'Pagamento'],
-  [28, 38, '#C2560C', 'Menor de idade'], [39, 42, '#14532D', 'Sinal e confirmação'], [43, 43, '#BE185D', 'Aniversário']
+  [28, 38, '#C2560C', 'Menor de idade'], [39, 42, '#14532D', 'Sinal e confirmação'], [43, 43, '#BE185D', 'Aniversário'], [44, 46, '#06284D', 'Contrato']
 ];
 var CORES_ABAS = { 'Buscar': '#1E8E5A', 'Reservas': '#0A4D8C', 'Agenda': '#F47B20', 'Clientes': '#5B3FA0', 'Aniversariantes': '#BE185D' };
 
@@ -1574,6 +1601,7 @@ function colorirPlanilha_() {
     [22, 23, 27].forEach(function (c) { r.getRange(2, c, n, 1).setNumberFormat('"R$ "#,##0.00'); });
     r.getRange(2, COL_PRAZO, n, 1).setNumberFormat('dd/mm/yyyy hh:mm');
     r.getRange(2, COL_PAGOEM, n, 1).setNumberFormat('dd/mm/yyyy hh:mm');
+    r.getRange(2, COL_CT_EM, n, 1).setNumberFormat('dd/mm/yyyy hh:mm');
     // linha separando cada reserva: borda azul em cima de cada contratante
     var regras = r.getConditionalFormatRules().filter(function (x) {
       var c = x.getBooleanCondition(); return !(c && c.getCriteriaValues()[0] === '=$G2="Contratante"');
@@ -1843,4 +1871,224 @@ function liberarPastasFotos() {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { ui.alert('E-mail inválido.'); return; }
   pastaRaizFotos_().addEditor(email);
   ui.alert('Pronto! ' + email + ' pode colocar fotos nas pastas. Ele recebe um e-mail do Google com o link.');
+}
+
+// ======================================================================
+// CONTRATO DIGITAL: depois do sinal (ou do pagamento total), o cliente recebe no WhatsApp
+// um link exclusivo da reserva, lê o contrato já preenchido e assina pelo site.
+// O PDF assinado fica no Drive da agência e a aba Reservas marca "Assinado".
+// ======================================================================
+var SITE_URL = 'https://bora-ali-excursoes1.vercel.app';   // troque pelo domínio quando tiver
+var PASTA_CONTRATOS = 'Bora Ali - Contratos assinados';
+var CNPJ_AGENCIA = '31.895.417/0001-93';
+var ENDERECO_AGENCIA = 'Marechal Deodoro, 1117 – Vila Nova, Salto/SP.';
+var TELEFONES_AGENCIA = '(11) 97488-2023 | (11) 99538-3275';
+var CIDADE_CONTRATO = 'Salto/SP';
+// usados quando a coluna da viagem na aba Agenda estiver vazia
+var INCLUSOS_PADRAO = 'Transporte rodoviário de ida e volta.';
+var NAO_INCLUSOS_PADRAO = 'Alimentação, ingressos, passeios opcionais e despesas pessoais, salvo quando informado em "Serviços inclusos".';
+var PRAZO_QUITACAO_PADRAO = 'Até o dia do embarque.';
+var GRUPO_MINIMO_PADRAO = '';   // ex.: 30 (vazio = "informado pela agência")
+
+// Colunas novas (Contrato, assinado em, PDF) em planilhas antigas
+function garantirColunasReservas_() {
+  var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  if (!sh) return;
+  var falta = CAB_RESERVAS.length - sh.getMaxColumns();
+  if (falta > 0) sh.insertColumnsAfter(sh.getMaxColumns(), falta);
+  if (sh.getRange(1, CAB_RESERVAS.length).getValue() !== CAB_RESERVAS[CAB_RESERVAS.length - 1]) {
+    sh.getRange(1, COL_CONTRATO, 1, 3).setValues([CAB_RESERVAS.slice(COL_CONTRATO - 1, COL_CONTRATO + 2)])
+      .setFontWeight('bold').setBackground('#06284D').setFontColor('#FFFFFF').setWrap(true);
+    sh.getRange(1, COL_CONTRATO).setNote('Contrato digital: o link vai junto com a confirmação no WhatsApp. Muda para "Assinado ✓" quando o cliente assina pelo site.');
+    sh.setColumnWidths(COL_CONTRATO, 3, 150);
+  }
+}
+
+// chave secreta do projeto (guardada nas propriedades do script, nunca na planilha)
+function segredoContrato_() {
+  var p = PropertiesService.getScriptProperties(), s = p.getProperty('CONTRATO_SEGREDO');
+  if (!s) { s = Utilities.getUuid() + Utilities.getUuid(); p.setProperty('CONTRATO_SEGREDO', s); }
+  return s;
+}
+// cada reserva tem uma chave própria: sem ela, ninguém abre o contrato (que tem CPF)
+function chaveContrato_(codigo) {
+  var sig = Utilities.computeHmacSha256Signature(String(codigo), segredoContrato_());
+  return Utilities.base64EncodeWebSafe(sig).replace(/=+$/, '').slice(0, 20);
+}
+function linkContrato_(codigo) {
+  return SITE_URL.replace(/\/+$/, '') + '/contrato?c=' + encodeURIComponent(codigo) + '&k=' + chaveContrato_(codigo);
+}
+function hex_(bytes) { return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+function normNome_(t) { return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+var MES_EXTENSO_ = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+// Junta tudo o que o contrato precisa sobre a reserva
+function dadosContrato_(codigo) {
+  if (!/^BA-[A-Z0-9]{4,8}$/.test(codigo)) return null;
+  garantirColunasReservas_();
+  var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  if (!sh || sh.getLastRow() < 2) return null;
+  var faixa = sh.getRange(2, 1, sh.getLastRow() - 1, CAB_RESERVAS.length);
+  var txt = faixa.getDisplayValues(), val = faixa.getValues();
+  var c = null, cv = null, linha = 0, nomes = [];
+  txt.forEach(function (l, i) {
+    if (l[1] !== codigo || l[2] === 'Cancelada') return;
+    if (/^Contratante/.test(l[6])) { c = l; cv = val[i]; linha = i + 2; }
+    nomes.push(l[7]);
+  });
+  if (!c) return null;
+  var v = null;
+  lerLinhasAgenda_(true).some(function (x) { if (x.id === c[3]) { v = x; return true; } return false; });
+  v = v || {};
+  // contratante menor de idade: quem assina é o responsável
+  var resp = String(c[28] || '').trim() && String(c[29] || '').trim();
+  var total = numero_(cv[21]), sinal = numero_(cv[22]);
+  var forma = String(c[19] || 'Pix').trim(), parc = String(c[20] || '').trim();
+  var pagoEm = c[COL_PAGOEM - 1] ? ' em ' + String(c[COL_PAGOEM - 1]).split(' ')[0] : '';
+  var formaTxt = c[2] === 'Pago' ? forma + (parc && parc !== '1' ? ' (' + parc + 'x)' : '') + ' · pagamento total confirmado' + pagoEm
+    : forma + (parc && parc !== '1' ? ' (' + parc + 'x)' : '') + ' · sinal de ' + brl_(sinal) + ' pago' + pagoEm + ' + restante de ' + brl_(total - sinal);
+  var emCt = cv[COL_CT_EM - 1];
+  return {
+    linha: linha, codigo: codigo, status: c[2],
+    nome: resp ? c[29] : c[7], cpf: resp ? c[31] : c[9], telefone: resp ? (c[33] || c[12]) : c[12],
+    menor: resp ? c[7] : '',
+    destino: c[4] + (v.local && v.local.toLowerCase() !== String(c[4]).toLowerCase() ? ' (' + v.local + ')' : ''),
+    data: c[5] + (v.dia ? ' · ' + v.dia : ''), embarque: c[15], passageiros: nomes, qtd: nomes.length,
+    total: brl_(total), forma: formaTxt,
+    quitacao: c[2] === 'Pago' ? 'Quitado' + pagoEm + '.' : (v.quitacao || PRAZO_QUITACAO_PADRAO),
+    inclusos: v.inclusos || INCLUSOS_PADRAO, naoInclusos: v.naoInclusos || NAO_INCLUSOS_PADRAO,
+    grupoMinimo: String(v.grupoMinimo || GRUPO_MINIMO_PADRAO || '').trim(),
+    assinadoEm: emCt instanceof Date ? emCt : null, pdf: sh.getRange(linha, COL_CT_PDF).getRichTextValue() ? (sh.getRange(linha, COL_CT_PDF).getRichTextValue().getLinkUrl() || '') : ''
+  };
+}
+
+// Texto do contrato (o mesmo que o cliente lê no site e que vai para o PDF)
+var CLAUSULAS_ = [
+  ['1. RESERVA E PAGAMENTO', 'A reserva será confirmada mediante o pagamento acordado entre as partes. O valor integral deverá ser quitado até a data estabelecida pela agência no momento da contratação.'],
+  ['2. TRANSPORTE', 'O transporte será realizado em ônibus, micro-ônibus ou van, conforme a quantidade de passageiros confirmados para a excursão, utilizando veículos devidamente regularizados e respeitando as condições ofertadas e as normas de segurança.'],
+  ['3. CONDIÇÕES CLIMÁTICAS', 'A excursão não será cancelada exclusivamente em razão de previsões meteorológicas, possibilidade de chuva, tempo nublado ou ausência de sol. Em situações que comprometam a segurança dos passageiros, como eventos climáticos severos, interdições de rodovias ou determinações das autoridades competentes, a agência poderá alterar, remarcar ou cancelar a viagem, respeitando os direitos do consumidor. A desistência voluntária motivada por previsão climática estará sujeita às condições de cancelamento deste contrato.'],
+  ['4. CANCELAMENTO E DESISTÊNCIA PELO CONTRATANTE', 'Toda solicitação de cancelamento deverá ser formalizada por escrito, inclusive via WhatsApp. Fora das hipóteses legais de reembolso integral, poderão ser descontados custos efetivamente incorridos, comprovados e proporcionais, conforme as condições previamente informadas ao contratante. O não comparecimento no embarque será considerado desistência, observadas as condições de reembolso aplicáveis. Nas contratações realizadas fora do estabelecimento comercial, será respeitado o direito legal de arrependimento de sete dias, quando aplicável.'],
+  ['5. CANCELAMENTO PELA CONTRATADA', 'A realização da excursão está condicionada à formação de um grupo mínimo de {GRUPO} passageiros, informado no momento da contratação. Caso a agência cancele a viagem, o contratante poderá optar pela restituição integral dos valores pagos ou pela transferência do crédito para outra viagem, mediante sua concordância.'],
+  ['6. HORÁRIOS E PONTUALIDADE', 'O passageiro deverá comparecer ao local de embarque com antecedência mínima de 15 minutos e respeitar todos os horários estabelecidos pela equipe responsável durante a excursão. Eventuais despesas decorrentes de atrasos exclusivamente atribuíveis ao passageiro poderão ser de sua responsabilidade.'],
+  ['7. ALTERAÇÕES NO ROTEIRO', 'O roteiro e os horários poderão sofrer ajustes por motivos operacionais, trânsito, condições climáticas, segurança ou força maior, preservando-se, sempre que possível, os serviços contratados e os direitos do consumidor.'],
+  ['8. DOCUMENTAÇÃO E MENORES DE IDADE', 'É responsabilidade do passageiro portar documento de identificação válido e apresentar as autorizações exigidas pela legislação para viagens com menores de idade.'],
+  ['9. BAGAGENS E OBJETOS PESSOAIS', 'O passageiro deverá zelar por seus pertences pessoais, documentos, dinheiro e objetos de valor, sem prejuízo da responsabilidade legal da agência e da transportadora pelas bagagens e serviços sob sua guarda.'],
+  ['10. CONDUTA DURANTE A VIAGEM', 'O passageiro deverá respeitar os demais participantes, motoristas, guias e equipe da agência, bem como as regras dos estabelecimentos visitados e as orientações de segurança. Não serão toleradas agressões, assédio, discriminação ou comportamentos que coloquem em risco a integridade do grupo.'],
+  ['11. PROTEÇÃO DE DADOS PESSOAIS', 'Os dados pessoais fornecidos serão utilizados para a execução dos serviços contratados, organização da viagem e cumprimento das obrigações legais, podendo ser compartilhados com fornecedores quando necessário para essas finalidades.']
+];
+function contratoHtml_(d, imagem) {
+  var e = esc_;
+  function campo(rot, val) { return '<p class="ct-campo"><b>' + rot + ':</b> ' + e(val) + '</p>'; }
+  var h = '<div class="ct">' +
+    '<h1 class="ct-t">BORA ALI EXCURSÕES</h1><p class="ct-st">CONTRATO DE PRESTAÇÃO DE SERVIÇOS TURÍSTICOS<br>PACOTE RODOVIÁRIO</p>' +
+    '<p class="ct-cod">Reserva ' + e(d.codigo) + '</p>' +
+    campo('CONTRATADA', 'BORA ALI EXCURSÕES | CNPJ: ' + CNPJ_AGENCIA) + campo('Endereço', ENDERECO_AGENCIA) + campo('Telefones', TELEFONES_AGENCIA) +
+    campo('CONTRATANTE', d.nome + (d.menor ? ' (responsável legal por ' + d.menor + ')' : '')) +
+    campo('CPF', d.cpf || '—') + campo('Telefone', d.telefone || '—') +
+    '<h2 class="ct-s">DADOS DA VIAGEM</h2>' +
+    campo('Destino', d.destino) + campo('Data da viagem', d.data) + campo('Quantidade de passageiros', d.qtd) +
+    campo('Passageiros', d.passageiros.join(', ')) + (d.embarque ? campo('Embarque', d.embarque) : '') +
+    campo('Valor total', d.total) + campo('Forma de pagamento', d.forma) + campo('Prazo de quitação', d.quitacao) +
+    campo('Serviços inclusos', d.inclusos) + campo('Serviços não inclusos', d.naoInclusos);
+  CLAUSULAS_.forEach(function (c) {
+    h += '<h2 class="ct-s">' + c[0] + '</h2><p>' + e(c[1]).replace('{GRUPO}', d.grupoMinimo ? '<b>' + e(d.grupoMinimo) + '</b>' : '<b>(número informado pela agência)</b>') + '</p>';
+  });
+  var marca = function (sim) { return imagem === (sim ? 'autorizo' : 'nao') ? '(X)' : '( &nbsp;)'; };
+  h += '<h2 class="ct-s">12. AUTORIZAÇÃO DE USO DE IMAGEM – OPCIONAL</h2>' +
+    '<p>Autorizo, de forma livre e gratuita, a utilização de minha imagem e voz, registradas durante a excursão, para divulgação institucional e promocional da BORA ALI EXCURSÕES em redes sociais, sites e materiais publicitários.</p>' +
+    (imagem ? '<p class="ct-img">' + marca(true) + ' AUTORIZO &nbsp; &nbsp; ' + marca(false) + ' NÃO AUTORIZO</p>' : '<p class="ct-img">( &nbsp;) AUTORIZO &nbsp; &nbsp; ( &nbsp;) NÃO AUTORIZO <i>(escolha abaixo)</i></p>') +
+    '<p>A autorização poderá ser revogada mediante solicitação à agência. A não autorização não impede a participação na viagem. No caso de menores, a autorização deverá ser concedida pelo responsável legal.</p>' +
+    '<p>O contratante declara ter lido, compreendido e aceitado as condições deste contrato, recebendo uma cópia do documento.</p></div>';
+  return h;
+}
+
+// GET do site: devolve o contrato preenchido (só com a chave certa e depois do pagamento)
+function contratoParaSite_(codigo, k) {
+  if (!/^BA-[A-Z0-9]{4,8}$/.test(codigo) || !k || k !== chaveContrato_(codigo)) return { ok: false, motivo: 'link' };
+  var d = dadosContrato_(codigo);
+  if (!d) return { ok: false, motivo: 'reserva' };
+  if (d.status !== 'Sinal pago' && d.status !== 'Pago') return { ok: false, motivo: 'pagamento' };
+  return { ok: true, codigo: codigo, nome: d.nome, html: contratoHtml_(d, ''),
+    assinado: d.assinadoEm ? Utilities.formatDate(d.assinadoEm, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm") : '' };
+}
+
+// POST do site: registra a assinatura e gera o PDF
+function assinarContrato_(x) {
+  var codigo = String(x.codigo || '');
+  if (!/^BA-[A-Z0-9]{4,8}$/.test(codigo) || String(x.k || '') !== chaveContrato_(codigo)) return { ok: false, motivo: 'link' };
+  var d = dadosContrato_(codigo);
+  if (!d) return { ok: false, motivo: 'reserva' };
+  if (d.status !== 'Sinal pago' && d.status !== 'Pago') return { ok: false, motivo: 'pagamento' };
+  if (d.assinadoEm) return { ok: true, ja: true, assinado: Utilities.formatDate(d.assinadoEm, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm") };
+  var imagem = x.imagem === 'autorizo' || x.imagem === 'nao' ? x.imagem : '';
+  var nomeDig = String(x.nome || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  var png = String(x.assinatura || '');
+  if (!imagem) return { ok: false, motivo: 'imagem' };
+  if (x.aceite !== true) return { ok: false, motivo: 'aceite' };
+  // o nome digitado precisa bater com o do contratante (primeiro e último nome, sem ligar para acentos)
+  var a = normNome_(nomeDig).split(' '), b = normNome_(d.nome).split(' ');
+  if (a.length < 2 || a[0] !== b[0] || a[a.length - 1] !== b[b.length - 1]) return { ok: false, motivo: 'nome' };
+  if (!/^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(png) || png.length > 400000) return { ok: false, motivo: 'assinatura' };
+  var agora = new Date();
+  var quando = Utilities.formatDate(agora, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm:ss");
+  var corpo = contratoHtml_(d, imagem);
+  var hash = hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, corpo, Utilities.Charset.UTF_8));
+  var dia = Utilities.formatDate(agora, 'America/Sao_Paulo', 'd'), mes = MES_EXTENSO_[+Utilities.formatDate(agora, 'America/Sao_Paulo', 'M') - 1], ano = Utilities.formatDate(agora, 'America/Sao_Paulo', 'yyyy');
+  var assin = '<p style="margin-top:18px">' + CIDADE_CONTRATO + ', ' + dia + ' de ' + mes + ' de ' + ano + '.</p>' +
+    '<table style="width:100%;margin-top:10px"><tr><td style="width:50%;text-align:center;vertical-align:bottom">' +
+    '<img src="' + png + '" style="max-width:260px;max-height:110px"><br>________________________________<br>Assinatura do contratante<br><b>' + esc_(d.nome) + '</b></td>' +
+    '<td style="width:50%;text-align:center;vertical-align:bottom"><br><br>________________________________<br>BORA ALI EXCURSÕES<br>CNPJ ' + CNPJ_AGENCIA + '</td></tr></table>' +
+    '<div style="margin-top:22px;border:1px solid #9fb3c8;border-radius:6px;padding:10px 12px;font-size:9pt;color:#33445A">' +
+    '<b>Registro da assinatura eletrônica</b><br>' +
+    'Assinado pelo site em ' + quando + ' (horário de Brasília), pelo link exclusivo da reserva ' + esc_(codigo) + ' enviado ao WhatsApp ' + esc_(d.telefone) + '.<br>' +
+    'Nome digitado: ' + esc_(nomeDig) + ' · CPF do cadastro: ' + esc_(d.cpf || '—') + '<br>' +
+    'Uso de imagem: ' + (imagem === 'autorizo' ? 'AUTORIZO' : 'NÃO AUTORIZO') + ' · Aceite dos termos: sim<br>' +
+    'Navegador: ' + esc_(String(x.ua || '').slice(0, 220)) + '<br>' +
+    'Código de conferência do texto (SHA-256): ' + hash + '</div>';
+  var doc = '<html><head><meta charset="utf-8"><style>body{font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;line-height:1.45;color:#111}' +
+    '.ct-t{text-align:center;font-size:15pt;margin:0}.ct-st{text-align:center;font-weight:bold;margin:2px 0 4px}.ct-cod{text-align:center;color:#55657A;margin:0 0 10px}' +
+    '.ct-s{font-size:10.5pt;margin:12px 0 3px}.ct-campo{margin:1px 0}p{margin:0 0 4px;text-align:justify}.ct-img{font-weight:bold}</style></head><body>' +
+    corpo + assin + '</body></html>';
+  var pastas = DriveApp.getFoldersByName(PASTA_CONTRATOS);
+  var pasta = pastas.hasNext() ? pastas.next() : DriveApp.createFolder(PASTA_CONTRATOS);
+  var nomeArq = 'Contrato ' + codigo + ' - ' + d.nome + ' - ' + Utilities.formatDate(agora, 'America/Sao_Paulo', 'yyyy-MM-dd') + '.pdf';
+  var arq = pasta.createFile(Utilities.newBlob(doc, 'text/html', 'contrato.html').getAs('application/pdf').setName(nomeArq));
+  var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  sh.getRange(d.linha, COL_CONTRATO).setValue('Assinado ✓ (imagem: ' + (imagem === 'autorizo' ? 'autoriza' : 'não autoriza') + ')').setFontColor('#14532D').setFontWeight('bold');
+  sh.getRange(d.linha, COL_CT_EM).setValue(agora).setNumberFormat('dd/mm/yyyy hh:mm');
+  sh.getRange(d.linha, COL_CT_PDF).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir contrato (PDF)').setLinkUrl(arq.getUrl()).build());
+  return { ok: true, assinado: Utilities.formatDate(agora, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm"), html: corpo, hash: hash };
+}
+
+// Menu: link do contrato da reserva da linha selecionada (para reenviar ao cliente)
+function linkContratoSelecionado() {
+  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), sh = ss.getActiveSheet();
+  var codigo = '';
+  if (sh.getName() === ABA_RESERVAS || sh.getName() === ABA_BUSCA) {
+    var lin = sh.getActiveRange().getRow(), colCod = 2;
+    if (lin >= (sh.getName() === ABA_BUSCA ? 5 : 2)) codigo = String(sh.getRange(lin, colCod).getValue() || '').trim();
+  }
+  if (!/^BA-[A-Z0-9]{4,8}$/.test(codigo)) {
+    var r = ui.prompt('Contrato', 'Código da reserva (ex.: BA-K3F9Q2):', ui.ButtonSet.OK_CANCEL);
+    if (r.getSelectedButton() !== ui.Button.OK) return;
+    codigo = r.getResponseText().trim().toUpperCase();
+  }
+  var d = dadosContrato_(codigo);
+  if (!d) { ui.alert('Reserva ' + codigo + ' não encontrada.'); return; }
+  if (d.assinadoEm) { ui.alert('O contrato da ' + codigo + ' já foi assinado em ' + Utilities.formatDate(d.assinadoEm, 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm') + '.\nO PDF está na coluna "Contrato (PDF)".'); return; }
+  if (d.status !== 'Sinal pago' && d.status !== 'Pago') { ui.alert('O contrato fica disponível depois que o Status for "Sinal pago" ou "Pago".\nStatus atual: ' + d.status); return; }
+  var link = linkContrato_(codigo), tel = String(d.telefone).replace(/\D/g, '');
+  if (tel.length >= 10 && tel.length <= 11) tel = '55' + tel;
+  var wa = 'https://wa.me/' + tel + '?text=' + encodeURIComponent('Olá, ' + String(d.nome).split(' ')[0] + '! Segue o contrato da sua viagem para ' + d.destino + ' (' + d.data + '). É só ler e assinar pelo link: ' + link);
+  var html = HtmlService.createHtmlOutput('<div style="font-family:Arial;font-size:14px;line-height:1.5">' +
+    '<p><b>' + esc_(codigo) + '</b> · ' + esc_(d.nome) + '</p>' +
+    '<p><a href="' + wa + '" target="_blank" style="display:inline-block;background:#25D366;color:#06284D;font-weight:bold;padding:10px 16px;border-radius:999px;text-decoration:none">Enviar no WhatsApp do cliente</a></p>' +
+    '<p>Ou copie o link:<br><input style="width:100%;padding:6px" value="' + esc_(link) + '" onclick="this.select()" readonly></p></div>').setWidth(460).setHeight(220);
+  ui.showModalDialog(html, 'Link do contrato');
+}
+function abrirPastaContratos() {
+  var pastas = DriveApp.getFoldersByName(PASTA_CONTRATOS);
+  var pasta = pastas.hasNext() ? pastas.next() : DriveApp.createFolder(PASTA_CONTRATOS);
+  var url = pasta.getUrl();
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput('<p style="font-family:Arial"><a href="' + url + '" target="_blank">Abrir a pasta "' + PASTA_CONTRATOS + '"</a></p><script>window.open(' + JSON.stringify(url) + ',"_blank");</script>').setWidth(380).setHeight(90), 'Contratos assinados');
 }
