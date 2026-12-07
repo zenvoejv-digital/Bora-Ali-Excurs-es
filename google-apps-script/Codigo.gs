@@ -31,6 +31,7 @@ var ABA_RESERVAS = 'Reservas';
 var ABA_AGENDA = 'Agenda';
 var ABA_BUSCA = 'Buscar';
 var ABA_CLIENTES = 'Clientes';
+var ABA_GRUPOS = 'Grupos WhatsApp';
 var CAB_RESERVAS = ['Recebido em', 'Código', 'Status', 'ID viagem', 'Destino', 'Data', 'Tipo', 'Nome', 'RG', 'CPF',
   'Nascimento', 'Idade', 'Telefone', 'E-mail', 'Endereço', 'Embarque', 'Emergência (nome)', 'Emergência (tel.)',
   'Necessidades / saúde', 'Pagamento', 'Parcelas', 'Total da reserva', 'Sinal (50%)', 'Observações', 'WhatsApp que recebeu',
@@ -110,6 +111,7 @@ function onOpen() {
       .addItem('Duplicar viagem (nova data)', 'duplicarViagem')
       .addItem('Arrumar a aba Agenda (colunas, listas e contas)', 'arrumarAbaAgenda'))
     .addItem('Gerar lista de embarque', 'gerarListaEmbarque')
+    .addItem('Grupos de WhatsApp por viagem (atualizar agora)', 'atualizarGruposMenu')
     .addItem('Aplicar cores por situação', 'aplicarCoresStatus')
     .addItem('Cores e organização da planilha', 'colorirPlanilha')
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Menores de idade')
@@ -1067,7 +1069,7 @@ function conferirPagamentosMenu() {
   SpreadsheetApp.getUi().alert((tokenMP_() ? 'Sinais pagos agora: ' + (r.pagos.join(', ') || 'nenhum') + '\n' : '') +
     'Prazos vencidos (vaga liberada): ' + (r.vencidos.join(', ') || 'nenhum'));
 }
-function conferirPagamentosAgendado() { conferirPagamentos(true); try { desativarViagensPassadas_(false); } catch (e) { /* segue */ } }
+function conferirPagamentosAgendado() { conferirPagamentos(true); try { desativarViagensPassadas_(false); } catch (e) { /* segue */ } try { atualizarGrupos_(); } catch (e) { /* segue */ } }
 function ativarConferenciaPagamentos() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'conferirPagamentosAgendado') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('conferirPagamentosAgendado').timeBased().everyMinutes(10).create();
@@ -1152,6 +1154,7 @@ function aplicarStatusNaReserva_(sh, codigo, status) {
     }
   });
   if (pago) confirmarReserva_(sh, codigo, status);
+  try { atualizarGrupos_(); } catch (e) { /* a aba de grupos se atualiza na próxima conferência */ }
 }
 
 // Prepara, na linha do contratante, o link do WhatsApp com a confirmação da reserva para o cliente
@@ -2216,4 +2219,129 @@ function receberComprovante_(x) {
   limparCacheAgenda_();
   var assinado = sh.getRange(linha, COL_CT_EM).getValue();
   return { ok: true, status: status, contrato: assinado ? '' : linkContrato_(codigo) };
+}
+
+// ======================================================================
+// GRUPOS DE WHATSAPP: uma faixa por viagem (destino e data) com os passageiros CONFIRMADOS
+// (Sinal pago ou Pago). Atualiza sozinha quando uma reserva é confirmada ou cancelada
+// e a cada 10 minutos (com a conferência automática ligada).
+// O gestor cola o link do grupo na faixa da viagem, envia o convite e marca "No grupo".
+// O que o gestor marca/cola é guardado quando a aba se atualiza.
+// ======================================================================
+var CAB_GRUPOS = ['Nº', 'Passageiro', 'Telefone', 'Embarque', 'Reserva', 'Situação', 'No grupo', 'Convite', 'chave'];
+
+function atualizarGruposMenu() {
+  var n = atualizarGrupos_();
+  SpreadsheetApp.getActive().setActiveSheet(SpreadsheetApp.getActive().getSheetByName(ABA_GRUPOS));
+  SpreadsheetApp.getActive().toast(n ? n + ' viagem(ns) com reservas. A aba se atualiza sozinha quando um sinal é pago.' : 'Ainda não há reservas em viagens futuras.', 'Grupos de WhatsApp', 6);
+}
+
+function telWa_(t) {
+  var d = String(t || '').replace(/\D/g, '');
+  if (d.length >= 10 && d.length <= 11) d = '55' + d;
+  return d.length >= 12 ? d : '';
+}
+
+function atualizarGrupos_() {
+  var ss = SpreadsheetApp.getActive(), r = ss.getSheetByName(ABA_RESERVAS);
+  if (!r) return 0;
+  var NC = CAB_GRUPOS.length;
+  var sh = ss.getSheetByName(ABA_GRUPOS) || ss.insertSheet(ABA_GRUPOS);
+  // guarda o que o gestor já marcou: "No grupo" por passageiro e o link do grupo por viagem
+  var marcado = {}, linkGrupo = {};
+  if (sh.getLastRow() > 1 && sh.getLastColumn() >= NC) {
+    sh.getRange(1, 1, sh.getLastRow(), NC).getValues().forEach(function (l) {
+      var k = String(l[NC - 1] || '');
+      if (/^GRUPO\|/.test(k)) { if (String(l[7] || '').trim()) linkGrupo[k] = String(l[7]).trim(); }
+      else if (k && l[6] === true) marcado[k] = true;
+    });
+  }
+  var dados = r.getLastRow() > 1 ? r.getRange(2, 1, r.getLastRow() - 1, CAB_RESERVAS.length).getDisplayValues() : [];
+  // viagens: da Agenda (ordem, dia, vagas) + qualquer viagem que só aparece nas reservas
+  var agenda = {}, ordem = [];
+  lerLinhasAgenda_(true).forEach(function (v) { agenda[v.id] = v; ordem.push(v.id); });
+  var porViagem = {}, telContratante = {};
+  dados.forEach(function (l) { if (/^Contratante/.test(l[6])) telContratante[l[1]] = l[12]; });
+  dados.forEach(function (l) {
+    var id = l[3], st = l[2];
+    if (!id || SEM_VAGA.indexOf(st) >= 0) return;
+    var g = porViagem[id] || (porViagem[id] = { id: id, destino: l[4], data: l[5], conf: [], pend: 0 });
+    if (st === 'Sinal pago' || st === 'Pago') g.conf.push(l); else g.pend++;
+  });
+  var ids = Object.keys(porViagem).filter(function (id) { return !viagemJaPassou_((agenda[id] || porViagem[id]).data); });
+  ids.sort(function (a, b) {
+    var fa = AUT_.fimDe((agenda[a] || porViagem[a]).data), fb = AUT_.fimDe((agenda[b] || porViagem[b]).data);
+    return (fa ? fa.getTime() : 9e15) - (fb ? fb.getTime() : 9e15) || ordem.indexOf(a) - ordem.indexOf(b);
+  });
+  var V = function () { var l = []; for (var k = 0; k < NC; k++) l.push(''); return l; };
+  var quando = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm');
+  var out = [], fmt = [];   // fmt: tipo de cada linha (titulo, faixa, cab, pax, vazio)
+  var t = V(); t[0] = 'Grupos de WhatsApp por viagem · só passageiros confirmados (Sinal pago ou Pago) · atualizado em ' + quando; out.push(t); fmt.push('titulo');
+  var a2 = V(); a2[0] = 'Como usar: crie o grupo no WhatsApp, cole o link de convite na coluna H da faixa da viagem, toque em "Enviar convite" de cada pessoa e marque "No grupo".'; out.push(a2); fmt.push('ajuda');
+  var convites = [];   // [linha, formula]
+  ids.forEach(function (id) {
+    var g = porViagem[id], ag = agenda[id] || {};
+    var vagas = ag.vagas, nConf = g.conf.length, chaveG = 'GRUPO|' + id;
+    out.push(V()); fmt.push('vazio');
+    var f = V();
+    f[0] = g.destino + ' · ' + g.data + (ag.dia ? ' (' + ag.dia + ')' : '');
+    f[4] = nConf + (vagas ? ' de ' + vagas + ' vagas' : (nConf === 1 ? ' confirmado' : ' confirmados'));
+    f[5] = vagas && nConf >= vagas ? 'GRUPO COMPLETO' : (g.pend ? g.pend + ' aguardando sinal' : 'Montando');
+    f[6] = 'Link do grupo →'; f[7] = linkGrupo[chaveG] || ''; f[8] = chaveG;
+    out.push(f); fmt.push(vagas && nConf >= vagas ? 'faixaOk' : 'faixa');
+    var linhaFaixa = out.length;
+    var c = CAB_GRUPOS.slice(); c[8] = ''; out.push(c); fmt.push('cab');
+    if (!nConf) { var z = V(); z[1] = 'Ninguém confirmado ainda.'; out.push(z); fmt.push('vazio'); return; }
+    g.conf.sort(function (x, y) { return String(x[15]).localeCompare(y[15]) || String(x[1]).localeCompare(y[1]) || (/^Contratante/.test(x[6]) ? -1 : 1); });
+    var jaConvidado = {};
+    g.conf.forEach(function (l, i) {
+      var proprio = telWa_(l[12]), resp = telWa_(l[33]), contr = telWa_(telContratante[l[1]]);
+      var tel = proprio || resp || contr, origem = proprio ? '' : resp ? ' (responsável)' : contr ? ' (contratante)' : '';
+      var p = V(), k = l[1] + '|' + String(l[7]).trim();
+      p[0] = i + 1; p[1] = l[7]; p[2] = tel ? '+' + tel + origem : 'sem telefone';
+      p[3] = l[15]; p[4] = l[1]; p[5] = l[2] + (/^Contratante/.test(l[6]) ? '' : ' · acompanhante'); p[6] = !!marcado[k]; p[8] = k;
+      out.push(p); fmt.push('pax');
+      if (tel && !jaConvidado[tel]) {
+        jaConvidado[tel] = 1;
+        var primeiro = String(l[7]).trim().split(/\s+/)[0];
+        var msg = 'Oi, ' + primeiro + '! Aqui é da ' + NOME_AGENCIA + ' 💙🧡 Este é o grupo da viagem ' + g.destino + ' (' + g.data + '), com os avisos e o horário de embarque. Entre pelo link: ';
+        convites.push([out.length, '=IF($H$' + linhaFaixa + '="","cole o link do grupo",HYPERLINK("https://wa.me/' + tel + '?text="&ENCODEURL("' + msg.replace(/"/g, '""') + '"&$H$' + linhaFaixa + '),"Enviar convite"))']);
+      }
+    });
+  });
+  if (!ids.length) { out.push(V()); fmt.push('vazio'); var nada = V(); nada[0] = 'Ainda não há reservas em viagens futuras.'; out.push(nada); fmt.push('vazio'); }
+  // escreve tudo de uma vez
+  sh.clear(); sh.clearNotes(); sh.clearConditionalFormatRules();
+  try { sh.getRange(1, 1, sh.getMaxRows(), NC).removeCheckboxes(); } catch (e) {}
+  if (sh.getMaxColumns() < NC) sh.insertColumnsAfter(sh.getMaxColumns(), NC - sh.getMaxColumns());
+  if (sh.getMaxRows() < out.length + 5) sh.insertRowsAfter(sh.getMaxRows(), out.length + 5 - sh.getMaxRows());
+  sh.getRange(1, 3, out.length, 1).setNumberFormat('@');
+  var colH = out.map(function (l) { return [limpa_(l[7])]; });
+  convites.forEach(function (cv) { colH[cv[0] - 1] = [fx_(cv[1], ss)]; });
+  sh.getRange(1, 1, out.length, NC).setValues(out.map(function (l) { return l.map(function (x) { return typeof x === 'string' ? limpa_(x) : x; }); }));
+  sh.getRange(1, 8, out.length, 1).setValues(colH);   // convites (fórmulas) de uma vez
+  sh.getRange(1, 1).setFontSize(13).setFontWeight('bold').setFontColor('#06284D');
+  sh.getRange(2, 1).setFontColor('#33445A').setFontStyle('italic');
+  var caixas = [];
+  fmt.forEach(function (tipo, i) {
+    var row = sh.getRange(i + 1, 1, 1, NC - 1);
+    if (tipo === 'faixa' || tipo === 'faixaOk') {
+      row.setBackground(tipo === 'faixaOk' ? '#14532D' : '#06284D').setFontColor('#FFFFFF').setFontWeight('bold');
+      sh.getRange(i + 1, 1).setFontSize(12);
+      sh.getRange(i + 1, 8).setBackground('#FFFFFF').setFontColor('#0A4D8C').setFontWeight('normal')
+        .setNote('Cole aqui o link de convite do grupo (WhatsApp › grupo › Convidar via link › Copiar link).');
+      if (tipo === 'faixa') sh.getRange(i + 1, 6).setFontColor('#FFE2C4');
+    } else if (tipo === 'cab') {
+      row.setBackground('#DCE9F7').setFontColor('#06284D').setFontWeight('bold');
+    } else if (tipo === 'pax') caixas.push('G' + (i + 1));
+  });
+  if (caixas.length) sh.getRangeList(caixas).insertCheckboxes();
+  // passageiro já no grupo: linha verde clara
+  var faixaPax = sh.getRange(3, 1, Math.max(out.length - 2, 1), NC - 1);
+  sh.setConditionalFormatRules([SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$G3*1=1').setBackground('#E4F6EA').setRanges([faixaPax]).build()]);
+  sh.hideColumns(NC);
+  sh.setColumnWidth(1, 40); sh.setColumnWidth(2, 240); sh.setColumnWidth(3, 190); sh.setColumnWidth(4, 170);
+  sh.setColumnWidth(5, 120); sh.setColumnWidth(6, 170); sh.setColumnWidth(7, 110); sh.setColumnWidth(8, 220);
+  sh.setFrozenRows(2);
+  return ids.length;
 }

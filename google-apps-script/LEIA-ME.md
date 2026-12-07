@@ -152,6 +152,23 @@ Mudar o status na linha do **contratante** vale para a reserva inteira (por exem
 
 **Confirmação automática no futuro:** o Bradesco tem uma API de Pix para empresas que avisa quando o Pix entra. Ela exige contrato com o gerente e certificado digital. Se um dia for ligada, a planilha pode confirmar o Pix sozinha. Hoje o Sinal pago é marcado pelo comprovante anexado e a conferência no Bradesco é feita à mão (coluna Pix conferido).
 
+## Grupos de WhatsApp por viagem (aba "Grupos WhatsApp")
+
+A aba **Grupos WhatsApp** junta os passageiros **confirmados** (Sinal pago ou Pago) de cada viagem, separados por destino e data, para o gestor montar os grupos no WhatsApp. Ela se atualiza **sozinha**:
+- quando uma reserva vira Sinal pago/Pago (inclusive pelo comprovante anexado no site) ou é cancelada;
+- a cada 10 minutos, se a conferência automática dos prazos estiver ligada;
+- ou na hora, pelo menu **Bora Ali › Grupos de WhatsApp por viagem (atualizar agora)**.
+
+Cada viagem tem uma faixa azul com o destino, a data, quantos estão confirmados (e de quantas vagas, se a coluna *vagas* da Agenda estiver preenchida) e quantos ainda aguardam o sinal. Quando as vagas acabam, a faixa fica **verde: GRUPO COMPLETO**. Viagens que já passaram saem da aba.
+
+Para montar o grupo:
+1. Crie o grupo no WhatsApp e copie o link (grupo › *Convidar via link* › *Copiar link*).
+2. Cole o link na coluna **H** da faixa da viagem (ao lado de "Link do grupo →").
+3. Em cada passageiro aparece **Enviar convite**: abre o WhatsApp com a mensagem e o link prontos. Acompanhantes sem telefone usam o número do responsável ou do contratante, e cada número recebe um convite só.
+4. Marque **No grupo** quem já entrou (a linha fica verde).
+
+O link colado e as marcações de "No grupo" ficam guardados quando a aba se atualiza. Não escreva outras coisas nessa aba: ela é refeita a cada atualização.
+
 ## Contrato digital (assinado pelo celular)
 
 Quando o Status de uma reserva vira **Sinal pago** ou **Pago**, a mensagem de confirmação do WhatsApp (coluna "Confirmação ao cliente") já vai com o **link do contrato** daquela reserva. O cliente abre no celular, lê o contrato **já preenchido** com os dados da reserva, digita o nome, assina com o dedo e marca que aceita os termos.
