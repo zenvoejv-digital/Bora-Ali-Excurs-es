@@ -1119,9 +1119,6 @@ function onEdit(e) {
   var sh = e.range.getSheet();
   if (sh.getName() === ABA_AGENDA || sh.getName() === ABA_RESERVAS) limparCacheAgenda_();
   if (sh.getName() === ABA_AGENDA) { try { aoEditarAgenda_(sh, e.range); } catch (er) { /* segue */ } return; }
-  if (sh.getName() === ABA_RESERVAS && e.range.getColumn() <= COL_CONFERIDO && e.range.getLastColumn() >= COL_CONFERIDO) {
-    try { pintarConferido_(sh, e.range.getRow(), e.range.getLastRow()); } catch (er) { /* segue */ }
-  }
   if (sh.getName() !== ABA_RESERVAS || e.range.getColumn() > 3 || e.range.getLastColumn() < 3) return;
   var r0 = Math.max(2, e.range.getRow()), r1 = e.range.getLastRow();
   if (r1 < 2) return;
@@ -1304,7 +1301,12 @@ function aplicarCoresStatus_(sh) {
   });
   // 2) menor de idade: nome e autorização em laranja
   regras.push(R().whenFormulaSatisfied('=$AB2<>""').setBackground(COR_MENOR).setFontColor('#7A3608').setBold(true).setRanges([nome, aut]).build());
-  // 3) a linha inteira na cor da situação
+  // 3) comprovante anexado no site: verde quando o Pix foi conferido; a linha fica amarela até conferir
+  var comp = sh.getRange(2, COL_COMPROV, n, 1);
+  regras.push(R().whenFormulaSatisfied('=AND($AU2<>"",$AV2=TRUE)').setBackground('#93D8A8').setFontColor('#14532D').setBold(true).setRanges([comp]).build());
+  regras.push(R().whenFormulaSatisfied('=AND($AU2<>"",$AV2<>TRUE)').setBackground('#FFD966').setFontColor('#5C3B00').setBold(true).setRanges([comp]).build());
+  regras.push(R().whenFormulaSatisfied('=AND($AU2<>"",$AV2<>TRUE,$C2="Sinal pago")').setBackground('#FFF3C4').setRanges([linhas]).build());
+  // 4) a linha inteira na cor da situação
   Object.keys(CORES_STATUS).forEach(function (st) {
     var c = CORES_STATUS[st], r = R().whenFormulaSatisfied('=$C2="' + st + '"').setBackground(c.linha).setRanges([linhas]);
     if (st === 'Cancelada') r = r.setFontColor('#8A8A8A');
@@ -1969,6 +1971,9 @@ function garantirColunasReservas_() {
   if (!sh) return;
   var falta = CAB_RESERVAS.length - sh.getMaxColumns();
   if (falta > 0) sh.insertColumnsAfter(sh.getMaxColumns(), falta);
+  // cores do comprovante (uma vez por versão das regras)
+  var pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('CORES_RESERVAS_V') !== '2') { aplicarCoresStatus_(sh); pr.setProperty('CORES_RESERVAS_V', '2'); }
   if (sh.getRange(1, CAB_RESERVAS.length).getValue() === CAB_RESERVAS[CAB_RESERVAS.length - 1]) return;
   var cab = sh.getRange(1, COL_CONTRATO, 1, CAB_RESERVAS.length - COL_CONTRATO + 1);
   cab.setValues([CAB_RESERVAS.slice(COL_CONTRATO - 1)]).setFontWeight('bold').setFontColor('#FFFFFF').setWrap(true);
@@ -1977,7 +1982,6 @@ function garantirColunasReservas_() {
   sh.getRange(1, COL_CONTRATO).setNote('Contrato digital: o link vai junto com a confirmação no WhatsApp. Muda para "Assinado ✓" quando o cliente assina pelo site.');
   sh.getRange(1, COL_COMPROV).setNote('Comprovante do Pix que o cliente anexou no site. Ao anexar, a reserva vira "Sinal pago" sozinha. Fica amarelo até alguém conferir no app do Bradesco e marcar "Pix conferido".');
   sh.getRange(1, COL_CONFERIDO).setNote('Marque depois de ver no app do Bradesco que o Pix entrou. Se o Pix não entrou, mude o Status para "Cancelada".');
-  sh.getRange(2, COL_CONFERIDO, Math.max(sh.getMaxRows() - 1, 1), 1).insertCheckboxes();
   sh.setColumnWidths(COL_CONTRATO, CAB_RESERVAS.length - COL_CONTRATO + 1, 150);
 }
 
@@ -2197,7 +2201,7 @@ function receberComprovante_(x) {
   // mais de um comprovante: guarda todos e mostra o último
   var cel = sh.getRange(linha, COL_COMPROV), notaAnt = String(cel.getNote() || '');
   cel.setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir comprovante').setLinkUrl(arq.getUrl()).build())
-    .setBackground('#FFF3C4').setFontWeight('bold')
+    .setFontWeight('bold')
     .setNote('Enviado pelo cliente no site em ' + quando + ': ' + arq.getUrl() + (notaAnt ? '\n' + notaAnt : '') );
   var conf = sh.getRange(linha, COL_CONFERIDO);
   if (conf.getValue() !== true) { conf.insertCheckboxes().setValue(false); }
@@ -2212,17 +2216,4 @@ function receberComprovante_(x) {
   limparCacheAgenda_();
   var assinado = sh.getRange(linha, COL_CT_EM).getValue();
   return { ok: true, status: status, contrato: assinado ? '' : linkContrato_(codigo) };
-}
-
-// "Pix conferido" marcado: o comprovante sai do amarelo (fica verde)
-function pintarConferido_(sh, r0, r1) {
-  r0 = Math.max(2, r0);
-  if (r1 < r0) return;
-  var vals = sh.getRange(r0, COL_CONFERIDO, r1 - r0 + 1, 1).getValues();
-  var comp = sh.getRange(r0, COL_COMPROV, r1 - r0 + 1, 1);
-  var linkCells = comp.getValues();
-  vals.forEach(function (v, i) {
-    if (!linkCells[i][0]) return;
-    sh.getRange(r0 + i, COL_COMPROV).setBackground(v[0] === true ? '#E4F6EA' : '#FFF3C4');
-  });
 }
