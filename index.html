@@ -377,8 +377,13 @@ Agendar pelo WhatsApp
 <textarea id="bk-pix-code" class="f-input" rows="3" readonly style="font-family: ui-monospace, monospace; font-size: 13px; resize: none"></textarea>
 <button type="button" id="bk-copy" class="btn" style="font-family: inherit; border: none; cursor: pointer; background: #F47B20; color: #06284D; font-weight: 800; font-size: 16px; padding: 12px 20px; border-radius: 999px; min-height: 48px">Copiar código Pix</button>
 <span class="f-hint" style="margin: 0">No app do banco, escolha <strong>Pix › Copia e cola</strong>. Chave: <span id="bk-pix-key"></span></span>
-<a id="bk-comprovante" class="btn" href="#" target="_blank" rel="noopener" style="font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; text-decoration: none; background: #25D366; color: #06284D; padding: 12px 20px; border-radius: 999px; min-height: 48px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8s-.4-.1-.6.1-.7.8-.8 1-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4a.5.5 0 0 0 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.1 5.1 0 0 0 1.1 2.7 11.7 11.7 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6a2.7 2.7 0 0 0 1.8-1.2 2.2 2.2 0 0 0 .2-1.3c-.1-.1-.3-.2-.5-.3z"/></svg>Já paguei: enviar comprovante no WhatsApp</a>
-<span class="f-hint" style="margin: 0">Envie a foto ou o PDF do comprovante para o WhatsApp da Bora Ali. A reserva é confirmada depois que a agência conferir o pagamento.</span>
+<div id="bk-anexo" style="display: flex; flex-direction: column; gap: 8px">
+<label id="bk-anexo-btn" for="bk-anexo-file" class="btn" style="font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; background: #0A4D8C; color: #FFFFFF; padding: 12px 20px; border-radius: 999px; min-height: 48px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1 12.2 20.3a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span id="bk-anexo-txt">Já paguei: anexar o comprovante</span></label>
+<input type="file" id="bk-anexo-file" accept="image/*,application/pdf" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none">
+<span id="bk-anexo-msg" class="f-hint" role="status" style="margin: 0">Anexe a foto (print) ou o PDF do comprovante do Pix: a sua reserva é confirmada na hora, sem sair desta página.</span>
+<a id="bk-contrato" hidden class="btn" href="#" target="_blank" rel="noopener" style="font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; text-decoration: none; background: #F47B20; color: #06284D; padding: 12px 20px; border-radius: 999px; min-height: 48px">Assinar o contrato da viagem</a>
+</div>
+<a id="bk-comprovante" class="btn" href="#" target="_blank" rel="noopener" style="font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 14px; text-decoration: none; background: transparent; color: #0A4D8C; border: 2px solid #25D366; padding: 10px 18px; border-radius: 999px; min-height: 44px">Prefiro enviar o comprovante pelo WhatsApp</a>
 <span id="bk-pix-demo" hidden style="align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: #7A3608; background: #FFE2C4; padding: 4px 10px; border-radius: 999px">DEMONSTRAÇÃO · chave Pix fictícia</span>
 </div>
 <div id="bk-pix-none" hidden style="background: #EEF5FC; border-radius: 18px; padding: 18px; font-size: 15px; line-height: 1.55; color: #33445A">O sinal é de <strong id="bk-done-sinal2"></strong>. A Bora Ali envia os dados para pagamento pelo WhatsApp.</div>
@@ -387,7 +392,7 @@ Agendar pelo WhatsApp
 <span style="font-weight: 700; font-size: 15px; color: #0F1B2D">Próximos passos</span>
 <ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5; color: #33445A">
 <li>Pague o sinal de 50% pelo Pix (QR Code ou copia e cola) antes do contador zerar. O Pix cai direto na conta da Bora Ali no Bradesco.</li>
-<li>Mande o comprovante no WhatsApp com o código <strong id="bk-code2"></strong>: a Bora Ali confere no banco e confirma a sua reserva.</li>
+<li>Anexe o comprovante aqui mesmo (ou mande no WhatsApp com o código <strong id="bk-code2"></strong>): a reserva é confirmada e você já pode assinar o contrato.</li>
 <li>O restante é pago antes do passeio. O horário de embarque chega pelo WhatsApp.</li>
 </ol>
 </div>
@@ -412,6 +417,7 @@ Agendar pelo WhatsApp
 <button type="button" class="car-x" data-car-fechar aria-label="Fechar minhas reservas"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
 </div>
 <div id="car-lista" class="car-lista"></div>
+<input type="file" id="car-anexo-file" accept="image/*,application/pdf" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none">
 <div class="car-rodape">
 <button type="button" id="car-mais" class="car-mais"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg>Adicionar outra reserva</button>
 <p class="car-nota">A situação de cada reserva atualiza sozinha quando a Bora Ali confirma o pagamento.</p>

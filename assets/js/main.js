@@ -820,7 +820,7 @@
         var corpo = JSON.stringify(dados);
         fetch(PLANILHA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo, keepalive: corpo.length < 60000 })
           .then(function (r) { return r.json(); })
-          .then(function (d) { if (d && d.ok) atualizaSinal({ link: d.link || '', prazo: d.prazo ? new Date(d.prazo) : null }); })
+          .then(function (d) { if (d && d.ok) atualizaSinal({ link: d.link || '', prazo: d.prazo ? new Date(d.prazo) : null, k: d.k || '' }); })
           .catch(function () { /* sem resposta: segue com o prazo do site e o Pix */ });
       } catch (err) { /* a reserva já foi pelo WhatsApp */ }
       ocupadas[v.id] = (ocupadas[v.id] || 0) + pax;
@@ -867,6 +867,7 @@
     $('bk-copy').textContent = 'Copiar código Pix';
     $('bk-pix-demo').hidden = !DEMO;
     $('bk-comprovante').href = 'https://wa.me/' + (numero || NUMEROS[0]) + '?text=' + encodeURIComponent('Olá! Paguei o sinal de ' + brl(sinal) + ' da reserva ' + codigo + ' (' + v.destino + ', ' + v.data + '). Segue o comprovante do Pix.');
+    zeraAnexo();
     $('bk-form').hidden = true; $('bk-done').hidden = false;
     booking.querySelector('[role="dialog"]').scrollTop = 0;
     $('bk-done-title').focus();
@@ -874,6 +875,86 @@
     guardaNoCarrinho({ codigo: codigo, destino: v.destino, data: v.data, dia: v.dia, pax: pax, total: total(), sinal: sinal,
       forma: nomes[pagamento] + (pagamento === 'credito' ? ' ' + parcelas + 'x' : ''), prazo: prazoSinal.toISOString(), link: DEMO ? '' : '',
       status: 'Aguardando sinal', wa: numero, nome: String(f.nome || '').trim().split(/\s+/)[0], criadaEm: new Date().toISOString() });
+  });
+
+  // ---------- COMPROVANTE: o cliente anexa a foto ou o PDF do Pix e a reserva é confirmada na hora ----------
+  var MAX_PDF = 6 * 1024 * 1024;
+  function lerArquivo(file) {
+    return new Promise(function (ok, erro) { var fr = new FileReader(); fr.onload = function () { ok(fr.result); }; fr.onerror = erro; fr.readAsDataURL(file); });
+  }
+  // foto do celular: reduz para no máximo 1600 px e manda em JPEG (fica leve e rápido)
+  function prepararComprovante(file) {
+    if (!file) return Promise.reject(new Error('vazio'));
+    if (file.type === 'application/pdf') {
+      if (file.size > MAX_PDF) return Promise.reject(new Error('grande'));
+      return lerArquivo(file);
+    }
+    if (!/^image\//.test(file.type) && !/\.(jpe?g|png|webp|heic)$/i.test(file.name || '')) return Promise.reject(new Error('tipo'));
+    return lerArquivo(file).then(function (url) {
+      return new Promise(function (ok) {
+        var im = new Image();
+        im.onload = function () {
+          var esc = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+          var c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * esc); c.height = Math.round(im.naturalHeight * esc);
+          var x = c.getContext('2d'); x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+          ok(c.toDataURL('image/jpeg', 0.85));
+        };
+        im.onerror = function () { ok(file.size <= MAX_PDF ? url : ''); };   // formato que o navegador não abre: vai como está
+        im.src = url;
+      });
+    }).then(function (url) { if (!url) throw new Error('grande'); return url; });
+  }
+  var MOTIVOS_ANEXO = {
+    tipo: 'Esse arquivo não é foto nem PDF. Tire um print do comprovante e anexe a imagem.',
+    grande: 'O arquivo é grande demais. Tire um print do comprovante e anexe a imagem.',
+    link: 'Não conseguimos ligar este comprovante à sua reserva. Envie pelo WhatsApp.',
+    reserva: 'Não encontramos esta reserva. Envie o comprovante pelo WhatsApp.',
+    cancelada: 'Esta reserva foi cancelada. Fale com a Bora Ali no WhatsApp.'
+  };
+  function enviarComprovante(codigo, k, file) {
+    return prepararComprovante(file).then(function (arquivo) {
+      if (DEMO) {
+        try {
+          var l = JSON.parse(localStorage.getItem('boraDemoReservas') || '[]');
+          l.forEach(function (r) { if (r.codigo === codigo) { r.status = 'Sinal pago'; if (r.tipo === 'Contratante') r.pagoEm = new Date().toISOString(); } });
+          localStorage.setItem('boraDemoReservas', JSON.stringify(l));
+        } catch (e) {}
+        return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, status: 'Sinal pago', contrato: '/contrato?demo=1' }); }, 900); });
+      }
+      if (!PLANILHA || !k) return { ok: false, motivo: 'link' };
+      return fetch(PLANILHA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ tipo: 'comprovante', codigo: codigo, k: k, arquivo: arquivo, nome: file.name || '' }) })
+        .then(function (r) { return r.json(); });
+    });
+  }
+  function zeraAnexo() {
+    $('bk-anexo-btn').style.opacity = ''; $('bk-anexo-btn').style.pointerEvents = '';
+    $('bk-anexo-txt').textContent = 'Já paguei: anexar o comprovante';
+    $('bk-anexo-msg').textContent = 'Anexe a foto (print) ou o PDF do comprovante do Pix: a sua reserva é confirmada na hora, sem sair desta página.';
+    $('bk-anexo-msg').style.color = '';
+    $('bk-contrato').hidden = true; $('bk-anexo-file').value = '';
+  }
+  $('bk-anexo-file').addEventListener('change', function () {
+    var file = this.files && this.files[0], st = sinalAtual;
+    if (!file || !st) return;
+    var btn = $('bk-anexo-btn'), msg = $('bk-anexo-msg');
+    btn.style.opacity = '.7'; btn.style.pointerEvents = 'none';
+    $('bk-anexo-txt').textContent = 'Enviando o comprovante…'; msg.style.color = '';
+    msg.textContent = 'Só um instante, não feche esta página.';
+    var fim = function (txt, erro) {
+      btn.style.opacity = ''; btn.style.pointerEvents = '';
+      $('bk-anexo-txt').textContent = erro ? 'Tentar de novo: anexar o comprovante' : 'Anexar outro comprovante';
+      msg.textContent = txt; msg.style.color = erro ? '#8A1C1C' : '#14532D';
+      $('bk-anexo-file').value = '';
+    };
+    enviarComprovante(st.codigo, st.k, file).then(function (r) {
+      if (!r || !r.ok) { fim(MOTIVOS_ANEXO[r && r.motivo] || 'Não conseguimos enviar agora. Tente de novo ou mande pelo WhatsApp.', true); return; }
+      atualizaSinal({ status: r.status || 'Sinal pago', ct: r.contrato || '' });
+      fim('Comprovante recebido ✓ Sua vaga está garantida. A Bora Ali confere o Pix e manda a confirmação no WhatsApp.', false);
+      if (r.contrato) { $('bk-contrato').href = r.contrato; $('bk-contrato').hidden = false; }
+    }).catch(function (e) {
+      fim(MOTIVOS_ANEXO[e && e.message] || 'Sem conexão agora. Tente de novo ou mande pelo WhatsApp.', true);
+    });
   });
 
   // ---------- SINAL: prazo do link de pagamento, contador e confirmação automática ----------
@@ -918,11 +999,11 @@
     $('bk-paylink').textContent = 'Pagar o sinal de ' + brl(st.sinal) + ' pelo link' + (st.link === '#demo' ? ' (demonstração)' : '');
     $('bk-demo-pagar').hidden = !DEMO || pago || vencido;
     $('bk-sinal-status').textContent = pago
-      ? 'Recebemos o pagamento e a sua vaga está garantida. A Bora Ali manda a confirmação no WhatsApp.'
+      ? 'Recebemos o seu comprovante e a sua vaga está garantida. A Bora Ali confere o Pix e manda a confirmação no WhatsApp.'
       : vencido
-        ? 'A vaga foi liberada. Se você já pagou, mande o comprovante no WhatsApp com o código ' + st.codigo + '.'
+        ? 'A vaga pode ter sido liberada. Se você já pagou, anexe o comprovante abaixo ou mande no WhatsApp com o código ' + st.codigo + '.'
         : (st.link ? 'Pelo link (Pix ou cartão), a confirmação é automática e esta tela atualiza sozinha.'
-          : (String(PIX.chave || '').trim() ? 'Pague por Pix abaixo e mande o comprovante no WhatsApp da Bora Ali para confirmar a reserva.' : 'A Bora Ali manda os dados para pagamento no WhatsApp. Pague e mande o comprovante.') +
+          : (String(PIX.chave || '').trim() ? 'Pague por Pix abaixo e anexe o comprovante aqui mesmo: a reserva é confirmada na hora.' : 'A Bora Ali manda os dados para pagamento no WhatsApp. Pague e mande o comprovante.') +
             (PLANILHA ? ' Quando a Bora Ali confirmar, esta tela atualiza sozinha.' : ''));
     if (pago || vencido) { clearInterval(sinalTimer); clearInterval(sinalPoll); }
     guardaPendente(pago || vencido ? null : st);
@@ -932,7 +1013,9 @@
     if (novo.link) sinalAtual.link = novo.link;
     if (novo.prazo && !isNaN(novo.prazo)) sinalAtual.prazo = novo.prazo;
     if (novo.status) sinalAtual.status = novo.status;
-    mudaNoCarrinho(sinalAtual.codigo, { status: sinalAtual.status, link: sinalAtual.link === '#demo' ? '' : sinalAtual.link, prazo: sinalAtual.prazo.toISOString() });
+    if (novo.k) sinalAtual.k = novo.k;
+    if (novo.ct) sinalAtual.ct = novo.ct;
+    mudaNoCarrinho(sinalAtual.codigo, { status: sinalAtual.status, link: sinalAtual.link === '#demo' ? '' : sinalAtual.link, prazo: sinalAtual.prazo.toISOString(), k: sinalAtual.k, ct: sinalAtual.ct });
     pintaSinal();
   }
   function iniciaSinal(st) {
@@ -992,6 +1075,8 @@
       if (novo.status && novo.status !== r.status) { r.status = novo.status; mudou = true; }
       if (novo.link && novo.link !== r.link) { r.link = novo.link; mudou = true; }
       if (novo.prazo && novo.prazo !== r.prazo) { r.prazo = novo.prazo; mudou = true; }
+      if (novo.k && novo.k !== r.k) { r.k = novo.k; mudou = true; }
+      if (novo.ct && novo.ct !== r.ct) { r.ct = novo.ct; mudou = true; }
     });
     if (mudou) { salvaCarrinho(l); if (!carrinho.hidden) pintaCarrinho(); }
   }
@@ -1025,13 +1110,16 @@
       if (sit === 'aguardando') {
         if (r.link) acoes += '<a class="car-btn principal" href="' + esc(r.link) + '" target="_blank" rel="noopener">Pagar o sinal pelo link</a>';
         if (temPix) acoes += '<button type="button" class="car-btn' + (r.link ? '' : ' principal') + '" data-car-pix="' + i + '">Copiar Pix do sinal (' + brl(r.sinal) + ')</button>';
-        acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! Paguei o sinal da reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + '). Segue o comprovante.')) + '" target="_blank" rel="noopener">Já paguei: enviar comprovante</a>';
+        if (r.k || DEMO) acoes += '<button type="button" class="car-btn principal" data-car-anexo="' + i + '">Já paguei: anexar comprovante</button>';
+        acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! Paguei o sinal da reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + '). Segue o comprovante.')) + '" target="_blank" rel="noopener">' + (r.k || DEMO ? 'Enviar pelo WhatsApp' : 'Já paguei: enviar comprovante') + '</a>';
       } else if (sit === 'vencido') {
+        if (r.k || DEMO) acoes += '<button type="button" class="car-btn" data-car-anexo="' + i + '">Já paguei: anexar comprovante</button>';
         acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! O prazo do sinal da reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + ') encerrou. Ainda tem vaga?')) + '" target="_blank" rel="noopener">Falar com a Bora Ali</a>' +
           '<button type="button" class="car-btn leve" data-car-tirar="' + i + '">Tirar da lista</button>';
       } else if (sit === 'cancelada') {
         acoes += '<button type="button" class="car-btn leve" data-car-tirar="' + i + '">Tirar da lista</button>';
       } else {
+        if (r.ct) acoes += '<a class="car-btn principal" href="' + esc(r.ct) + '" target="_blank" rel="noopener">Assinar o contrato</a>';
         acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! Tenho a reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + '). Gostaria de falar sobre ela.')) + '" target="_blank" rel="noopener">Falar sobre a reserva</a>';
       }
       var aviso = sit === 'aguardando'
@@ -1094,6 +1182,8 @@
       else aviso.textContent = cod;
       return;
     }
+    var an = e.target.closest('[data-car-anexo]');
+    if (an) { anexoCarrinho = +an.getAttribute('data-car-anexo'); $('car-anexo-file').value = ''; $('car-anexo-file').click(); return; }
     var tr = e.target.closest('[data-car-tirar]');
     if (tr) { var l = lerCarrinho(); l.splice(+tr.getAttribute('data-car-tirar'), 1); salvaCarrinho(l); pintaCarrinho(); }
   });
@@ -1105,6 +1195,29 @@
       if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
       else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
     }
+  });
+  // comprovante anexado pelo carrinho
+  var anexoCarrinho = -1;
+  $('car-anexo-file').addEventListener('change', function () {
+    var file = this.files && this.files[0], r = lerCarrinho()[anexoCarrinho], i = anexoCarrinho;
+    if (!file || !r) return;
+    var aviso = function () { return carrinho.querySelector('[data-car-copiado="' + i + '"]'); };
+    var botao = carrinho.querySelector('[data-car-anexo="' + i + '"]');
+    if (botao) { botao.disabled = true; botao.textContent = 'Enviando o comprovante…'; }
+    enviarComprovante(r.codigo, r.k, file).then(function (res) {
+      if (!res || !res.ok) {
+        if (botao) { botao.disabled = false; botao.textContent = 'Tentar de novo: anexar comprovante'; }
+        if (aviso()) aviso().textContent = MOTIVOS_ANEXO[res && res.motivo] || 'Não conseguimos enviar agora. Tente de novo ou mande pelo WhatsApp.';
+        return;
+      }
+      mudaNoCarrinho(r.codigo, { status: res.status || 'Sinal pago', ct: res.contrato || '' });
+      if (sinalAtual && sinalAtual.codigo === r.codigo) atualizaSinal({ status: res.status || 'Sinal pago', ct: res.contrato || '' });
+      pintaCarrinho();
+      if (aviso()) aviso().textContent = 'Comprovante recebido ✓ Sua vaga está garantida.';
+    }).catch(function (e) {
+      if (botao) { botao.disabled = false; botao.textContent = 'Tentar de novo: anexar comprovante'; }
+      if (aviso()) aviso().textContent = MOTIVOS_ANEXO[e && e.message] || 'Sem conexão agora. Tente de novo ou mande pelo WhatsApp.';
+    });
   });
   contaCarrinho();
   // ao abrir o site, confere se alguma reserva pendente já foi confirmada

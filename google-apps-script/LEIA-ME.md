@@ -131,7 +131,16 @@ Outros itens do menu *Menores de idade*:
 
 Para os prazos vencidos liberarem a vaga sozinhos: menu **Bora Ali › Pagamentos do sinal › Conferir prazos sozinho a cada 10 minutos** (uma vez só).
 
-**Cliente mandou o comprovante no WhatsApp:** confira no app do Bradesco se o Pix entrou e mude o **Status** para **Sinal pago** (ou **Pago**). Na hora:
+**Cliente anexou o comprovante no site (o normal):** depois de pagar o Pix, o cliente toca em **Já paguei: anexar o comprovante** (na tela da reserva ou em *Minhas reservas*) e escolhe a foto/print ou o PDF. Sem sair do site:
+- o arquivo vai para a pasta **Bora Ali - Comprovantes de Pix** no Drive;
+- a reserva vira **Sinal pago sozinha** (não precisa mexer no Status), com uma nota nas Observações;
+- a coluna **AU (Comprovante do sinal)** ganha o link **Abrir comprovante**, em **amarelo**;
+- a aba Buscar mostra a faixa verde avisando que chegou comprovante;
+- o cliente já vê "Reserva confirmada" e o botão **Assinar o contrato da viagem**.
+
+**O que a agência faz:** abra o comprovante, confira no app do Bradesco se o Pix entrou e marque **AV (Pix conferido)**: o amarelo vira verde. Se o Pix **não** entrou, mude o Status para **Cancelada** (ou fale com o cliente). O pagamento total continua manual: quando o cliente quitar, mude o Status para **Pago**.
+
+**Cliente mandou o comprovante no WhatsApp (opção):** confira no app do Bradesco se o Pix entrou e mude o **Status** para **Sinal pago** (ou **Pago**). Na hora:
 - todos os passageiros da reserva ficam com o mesmo status;
 - a data do pagamento entra na coluna AO;
 - a coluna **AP (Confirmação ao cliente)** ganha o link **Enviar confirmação no WhatsApp**, com a mensagem pronta ("reserva confirmada", código, destino, data, embarque e passageiros);
@@ -141,7 +150,7 @@ Mudar o status na linha do **contratante** vale para a reserva inteira (por exem
 
 **Prazo vencido:** se o prazo passar sem pagamento, a reserva vira **Prazo vencido** e **a vaga volta para o site** (para não liberar sozinho, mude `LIBERAR_VAGA_AO_VENCER` para `false`). Se o cliente pagar depois, confira se ainda há vaga antes de marcar nas Observações para conferir se ainda há vaga. Para conferir na hora: **Bora Ali › Pagamentos do sinal › Conferir pagamentos e prazos agora**.
 
-**Confirmação automática no futuro:** o Bradesco tem uma API de Pix para empresas que avisa quando o Pix entra. Ela exige contrato com o gerente e certificado digital. Se um dia for ligada, a planilha pode marcar o Sinal pago sozinha. Hoje a confirmação é feita mudando o Status à mão.
+**Confirmação automática no futuro:** o Bradesco tem uma API de Pix para empresas que avisa quando o Pix entra. Ela exige contrato com o gerente e certificado digital. Se um dia for ligada, a planilha pode confirmar o Pix sozinha. Hoje o Sinal pago é marcado pelo comprovante anexado e a conferência no Bradesco é feita à mão (coluna Pix conferido).
 
 ## Contrato digital (assinado pelo celular)
 
