@@ -1301,11 +1301,11 @@ function aplicarCoresStatus_(sh) {
   });
   // 2) menor de idade: nome e autorização em laranja
   regras.push(R().whenFormulaSatisfied('=$AB2<>""').setBackground(COR_MENOR).setFontColor('#7A3608').setBold(true).setRanges([nome, aut]).build());
-  // 3) comprovante anexado no site: verde quando o Pix foi conferido; a linha fica amarela até conferir
+  // 3) comprovante anexado no site (fórmulas sem vírgula/TRUE: funcionam com a planilha em português): verde quando o Pix foi conferido; a linha fica amarela até conferir
   var comp = sh.getRange(2, COL_COMPROV, n, 1);
-  regras.push(R().whenFormulaSatisfied('=AND($AU2<>"",$AV2=TRUE)').setBackground('#93D8A8').setFontColor('#14532D').setBold(true).setRanges([comp]).build());
-  regras.push(R().whenFormulaSatisfied('=AND($AU2<>"",$AV2<>TRUE)').setBackground('#FFD966').setFontColor('#5C3B00').setBold(true).setRanges([comp]).build());
-  regras.push(R().whenFormulaSatisfied('=AND($AU2<>"",$AV2<>TRUE,$C2="Sinal pago")').setBackground('#FFF3C4').setRanges([linhas]).build());
+  regras.push(R().whenFormulaSatisfied('=($AU2<>"")*($AV2*1=1)').setBackground('#93D8A8').setFontColor('#14532D').setBold(true).setRanges([comp]).build());
+  regras.push(R().whenFormulaSatisfied('=($AU2<>"")*($AV2*1<>1)').setBackground('#FFD966').setFontColor('#5C3B00').setBold(true).setRanges([comp]).build());
+  regras.push(R().whenFormulaSatisfied('=($AU2<>"")*($AV2*1<>1)*($C2="Sinal pago")').setBackground('#FFF3C4').setRanges([linhas]).build());
   // 4) a linha inteira na cor da situação
   Object.keys(CORES_STATUS).forEach(function (st) {
     var c = CORES_STATUS[st], r = R().whenFormulaSatisfied('=$C2="' + st + '"').setBackground(c.linha).setRanges([linhas]);
@@ -1973,7 +1973,7 @@ function garantirColunasReservas_() {
   if (falta > 0) sh.insertColumnsAfter(sh.getMaxColumns(), falta);
   // cores do comprovante (uma vez por versão das regras)
   var pr = PropertiesService.getScriptProperties();
-  if (pr.getProperty('CORES_RESERVAS_V') !== '2') { aplicarCoresStatus_(sh); pr.setProperty('CORES_RESERVAS_V', '2'); }
+  if (pr.getProperty('CORES_RESERVAS_V') !== '3') { aplicarCoresStatus_(sh); pr.setProperty('CORES_RESERVAS_V', '3'); }
   if (sh.getRange(1, CAB_RESERVAS.length).getValue() === CAB_RESERVAS[CAB_RESERVAS.length - 1]) return;
   var cab = sh.getRange(1, COL_CONTRATO, 1, CAB_RESERVAS.length - COL_CONTRATO + 1);
   cab.setValues([CAB_RESERVAS.slice(COL_CONTRATO - 1)]).setFontWeight('bold').setFontColor('#FFFFFF').setWrap(true);
