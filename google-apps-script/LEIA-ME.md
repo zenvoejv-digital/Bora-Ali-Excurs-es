@@ -153,6 +153,15 @@ Mudar o status na linha do **contratante** vale para a reserva inteira (por exem
 
 **Confirmação automática no futuro:** o Bradesco tem uma API de Pix para empresas que avisa quando o Pix entra. Ela exige contrato com o gerente e certificado digital. Se um dia for ligada, a planilha pode confirmar o Pix sozinha. Hoje o Sinal pago é marcado pelo comprovante anexado e a conferência no Bradesco é feita à mão (coluna Pix conferido).
 
+## Agenda separada por categoria
+
+Na aba **Agenda**, as viagens ficam agrupadas por categoria, cada grupo com uma **faixa colorida** no topo: **PRAIAS**, **FIM DE SEMANA**, **PARQUES**, **NATUREZA** e **PASSEIOS** (com quantas viagens tem cada uma). Dentro de cada grupo, as viagens seguem a ordem das datas; as que já saíram do site (ativo = não) ficam no fim do grupo.
+
+- Ao **escolher ou trocar a categoria** de uma viagem, a linha **vai sozinha** para o grupo certo (aparece um aviso no canto com a linha nova).
+- **Viagem nova:** preencha numa linha vazia no fim da aba. Dica: escolha a categoria por último, porque ao escolher a linha muda de lugar.
+- Para reorganizar tudo de uma vez: **Bora Ali › Agenda do site › Organizar a Agenda por categoria**.
+- Não escreva nas faixas coloridas: elas são refeitas a cada organização e o site as ignora.
+
 ## Grupos de WhatsApp por viagem (aba "Grupos WhatsApp")
 
 A aba **Grupos WhatsApp** junta os passageiros **confirmados** (Sinal pago ou Pago) de cada viagem, separados por destino e data, para o gestor montar os grupos no WhatsApp. Ela se atualiza **sozinha**:

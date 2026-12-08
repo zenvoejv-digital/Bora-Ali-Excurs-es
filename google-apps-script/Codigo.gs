@@ -110,6 +110,7 @@ function onOpen() {
       .addItem('Pastas de fotos: atualizar sozinho (automático)', 'ativarFotosAutomaticas')
       .addItem('Pastas de fotos: liberar para alguém (e-mail)', 'liberarPastasFotos')
       .addItem('Duplicar viagem (nova data)', 'duplicarViagem')
+      .addItem('Organizar a Agenda por categoria', 'organizarAgendaMenu')
       .addItem('Arrumar a aba Agenda (colunas, listas e contas)', 'arrumarAbaAgenda'))
     .addItem('Gerar lista de embarque', 'gerarListaEmbarque')
     .addItem('Grupos de WhatsApp por viagem (atualizar agora)', 'atualizarGruposMenu')
@@ -1431,6 +1432,7 @@ function arrumarAbaAgenda() {
   var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA);
   if (!a) { SpreadsheetApp.getUi().alert('Rode "Preparar planilha (1ª vez)" primeiro.'); return; }
   prepararAbaAgenda_(a);
+  try { organizarAgendaPorCategoria_(a); } catch (e) { /* segue */ }
   SpreadsheetApp.getUi().alert('Pronto! A aba Agenda tem as colunas de local, embarques, crianças, 5 fotos e descrição, ' +
     'listas de escolha, e as contas de "reservadas" e "restantes" por viagem.');
 }
@@ -1547,6 +1549,16 @@ function aoEditarAgenda_(a, faixa) {
     if (m.mes && !r[m.mes - 1] && d) a.getRange(lin, m.mes).setValue(MES_NOME_[(+d[2] - 1) % 12]);
     SpreadsheetApp.getActive().toast('Viagem "' + destino + '" criada (id ' + id + '). Ela já aparece no site.', 'Bora Ali', 5);
   });
+  // escolheu/trocou a categoria: a linha vai para o grupo da categoria
+  if (m.categoria && faixa.getColumn() <= m.categoria && faixa.getLastColumn() >= m.categoria) {
+    var idEditado = a.getRange(r0, m.id).getDisplayValue(), destEditado = a.getRange(r0, m.destino).getDisplayValue();
+    var novaLinha = organizarAgendaPorCategoria_(a, idEditado || ('#' + r0));
+    if (novaLinha) {
+      try { a.setActiveSelection(a.getRange(novaLinha, m.categoria)); } catch (e) {}
+      var cat = a.getRange(novaLinha, m.categoria).getDisplayValue();
+      if (novaLinha !== r0) SpreadsheetApp.getActive().toast((destEditado || 'A viagem') + ' foi para o grupo ' + (NOMES_CATEGORIA_[cat] || cat.toUpperCase()) + ' (linha ' + novaLinha + ').', 'Agenda organizada', 5);
+    }
+  }
 }
 
 // ---------- duplicar viagem (mesmo destino em outra data) ----------
@@ -1571,6 +1583,9 @@ function duplicarViagem() {
   var nova = a.getLastRow() + 1;
   a.getRange(nova, 1, 1, nc).setValues([linha]);
   a.getRange(nova, m.data).setNumberFormat('@').setValue(data);
+  var idNovo = a.getRange(nova, m.id).getDisplayValue();
+  var lin2 = idNovo ? organizarAgendaPorCategoria_(a, idNovo) : 0;
+  if (lin2) nova = lin2;
   a.setActiveRange(a.getRange(nova, m.dia || m.data));
   ui.alert('Pronto! Criei a linha ' + nova + ' com ' + orig.destino + ' em ' + data + ' (mesmo valor, local, fotos e regras de criança). ' +
     'Confira o dia da semana e as vagas.');
@@ -2430,4 +2445,104 @@ function atualizarGrupos_() {
   sh.setColumnWidth(5, 120); sh.setColumnWidth(6, 170); sh.setColumnWidth(7, 110); sh.setColumnWidth(8, 220);
   sh.setFrozenRows(2);
   return ids.length;
+}
+
+// ======================================================================
+// AGENDA SEPARADA POR CATEGORIA: uma faixa colorida para cada categoria (praias, fim de semana, ...)
+// e as viagens agrupadas embaixo dela. Ao escolher/trocar a categoria, a linha vai sozinha para o grupo.
+// As faixas ficam com o id vazio, então o site não as trata como viagem.
+// ======================================================================
+var ORDEM_CATEGORIAS_ = ['praia', 'fds', 'parques', 'natureza', 'passeios'];
+var NOMES_CATEGORIA_ = { praia: 'PRAIAS', fds: 'FIM DE SEMANA', parques: 'PARQUES', natureza: 'NATUREZA', passeios: 'PASSEIOS' };
+var CORES_CATEGORIA_ = { praia: '#0A6FB5', fds: '#6B3FA0', parques: '#1E8A4C', natureza: '#4F7D1E', passeios: '#C25E12', '': '#55657A' };
+var MARCA_FAIXA_ = '━━ ';
+
+function organizarAgendaMenu() {
+  var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA);
+  if (!a) return;
+  organizarAgendaPorCategoria_(a);
+  SpreadsheetApp.getActive().setActiveSheet(a);
+  SpreadsheetApp.getActive().toast('Agenda separada por categoria. Ao escolher a categoria de uma viagem, ela vai sozinha para o grupo certo.', 'Agenda organizada', 6);
+}
+
+// devolve a linha nova da viagem "alvo" (id, ou "#linha" para uma linha ainda sem id)
+function organizarAgendaPorCategoria_(a, alvo) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return 0;
+  try {
+    var m = mapaAgenda_(a);
+    if (!m.categoria || !m.id || !m.data) return 0;
+    var alvoLinha = (/^#(\d+)$/.exec(alvo || '') || [])[1] ? +alvo.slice(1) : 0;
+    // 1) tira as faixas antigas (de baixo para cima)
+    var ult = a.getLastRow();
+    if (ult < 2) return 0;
+    var ids = a.getRange(2, m.id, ult - 1, 1).getDisplayValues(), dts = a.getRange(2, m.data, ult - 1, 1).getDisplayValues();
+    for (var i = ids.length - 1; i >= 0; i--) {
+      if (!ids[i][0] && String(dts[i][0]).indexOf(MARCA_FAIXA_) === 0) {
+        if (alvoLinha && i + 2 < alvoLinha) alvoLinha--;
+        a.deleteRow(i + 2);
+      }
+    }
+    ult = a.getLastRow();
+    if (ult < 2) return 0;
+    var n = ult - 1, nc = a.getLastColumn();
+    var v = a.getRange(2, 1, n, nc).getDisplayValues();
+    var C = function (r, k) { return m[k] ? String(r[m[k] - 1]).trim() : ''; };
+    // 2) chave de ordem: categoria › ativas primeiro › data › destino (linhas vazias no fim)
+    var chaves = v.map(function (r, i) {
+      var cat = C(r, 'categoria').toLowerCase(), vazia = !C(r, 'id') && !C(r, 'destino') && !C(r, 'data') && !cat;
+      var ic = vazia ? 999 : (ORDEM_CATEGORIAS_.indexOf(cat) >= 0 ? ORDEM_CATEGORIAS_.indexOf(cat) : (cat ? 90 : 95));
+      var inativa = /^n[aã]o$/i.test(C(r, 'ativo')) ? 1 : 0;
+      var f = AUT_.fimDe(C(r, 'data')), ts = f ? f.getTime() : 9e15;
+      return ('000' + ic).slice(-3) + '|' + inativa + '|' + ('0000000000000000' + Math.round(ts)).slice(-16) + '|' +
+        chaveDestino_(C(r, 'destino')) + '|' + ('00000' + i).slice(-5);
+    });
+    var marca = chaves.map(function (k, i) { return k; });
+    var ordenado = chaves.slice().sort();
+    if (ordenado.join() !== chaves.join()) {
+      // as contas (fórmula no cabeçalho) saem durante a ordenação e voltam depois
+      var fR = m.reservadas ? a.getRange(1, m.reservadas).getFormula() : '', fS = m.restantes ? a.getRange(1, m.restantes).getFormula() : '';
+      if (fR) a.getRange(1, m.reservadas).setValue('reservadas');
+      if (fS) a.getRange(1, m.restantes).setValue('restantes');
+      try {
+        a.insertColumnAfter(nc);
+        a.getRange(2, nc + 1, n, 1).setValues(chaves.map(function (k) { return [k]; }));
+        a.getRange(2, 1, n, nc + 1).sort({ column: nc + 1, ascending: true });
+        marca = a.getRange(2, nc + 1, n, 1).getValues().map(function (x) { return x[0]; });
+        a.deleteColumn(nc + 1);
+      } finally {
+        if (fR) a.getRange(1, m.reservadas).setFormula(fR);
+        if (fS) a.getRange(1, m.restantes).setFormula(fS);
+      }
+    }
+    // linha nova do alvo
+    var linhaAlvo = 0;
+    var v2 = a.getRange(2, 1, n, nc).getDisplayValues();
+    if (alvo && !alvoLinha) v2.forEach(function (r, i) { if (!linhaAlvo && C(r, 'id') === alvo) linhaAlvo = i + 2; });
+    if (alvoLinha) { var antiga = alvoLinha - 2; marca.forEach(function (k, i) { if (+k.slice(-5) === antiga) linhaAlvo = i + 2; }); }
+    // 3) faixas: uma antes de cada grupo (de baixo para cima)
+    var grupos = [];
+    v2.forEach(function (r, i) {
+      var cat = C(r, 'categoria').toLowerCase(), vazia = !C(r, 'id') && !C(r, 'destino') && !C(r, 'data') && !cat;
+      if (vazia) return;
+      var g = ORDEM_CATEGORIAS_.indexOf(cat) >= 0 ? cat : (cat ? cat : '');
+      var ultG = grupos[grupos.length - 1];
+      if (ultG && ultG.cat === g) ultG.n++; else grupos.push({ cat: g, inicio: i + 2, n: 1, ativas: 0 });
+      if (!/^n[aã]o$/i.test(C(r, 'ativo'))) grupos[grupos.length - 1].ativas++;
+    });
+    for (var g = grupos.length - 1; g >= 0; g--) {
+      var gr = grupos[g], lin = gr.inicio;
+      a.insertRowBefore(lin);
+      if (linhaAlvo >= lin) linhaAlvo++;
+      var faixa = a.getRange(lin, 1, 1, a.getLastColumn());
+      faixa.clearDataValidations().clearNote().setFontStyle('normal');
+      faixa.setBackground(CORES_CATEGORIA_[gr.cat] || '#55657A').setFontColor('#FFFFFF').setFontWeight('bold');
+      var nome = gr.cat ? (NOMES_CATEGORIA_[gr.cat] || gr.cat.toUpperCase()) : 'SEM CATEGORIA (escolha na coluna categoria)';
+      a.getRange(lin, m.data).setNumberFormat('@').setValue(MARCA_FAIXA_ + nome + '  ·  ' + gr.n + (gr.n === 1 ? ' viagem' : ' viagens') +
+        (gr.ativas !== gr.n ? ' (' + gr.ativas + ' no site)' : '')).setFontSize(12);
+      a.setRowHeight(lin, 30);
+    }
+    limparCacheAgenda_();
+    return linhaAlvo;
+  } finally { lock.releaseLock(); }
 }
