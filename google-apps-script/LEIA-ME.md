@@ -77,15 +77,15 @@ Tudo o que aparece nos cards do site sai da aba **Agenda**. Mudou na planilha, o
 | `valores de criança` | Faixas com preço ou desconto, separadas por `;`. Ex.: `5 a 8 = 50%; 9 a 11 = 199,99`. Quem fica fora das faixas paga o valor normal. |
 | `aviso de criança` | Texto extra na reserva (ex.: *Criança acima de 1 metro paga o ingresso*). |
 | `foto 1` … `foto 5` | Até 5 fotos. A `foto 1` vira a capa do card; clicando, o cliente vê todas em tela cheia. |
-| `descrição` | O que está incluso, horários, dicas. Aparece junto das fotos e na reserva. |
+| `descrição` | O que está incluso, horários, dicas. Aparece no card quando o cliente passa o mouse, junto das fotos e na reserva. Sem descrição, o site monta um resumo com a observação, os embarques e o local. |
 | `reservadas`, `restantes` | **Calculadas sozinhas** (não digite). A linha fica laranja com até 10 vagas e vermelha quando esgota. |
 
-**Fotos, do jeito mais fácil: uma pasta por viagem.** No Google Drive há a pasta **"Bora Ali - Fotos do site"**, com uma pasta para cada viagem da Agenda (ex.: *Ilhabela - 02/01*).
-- **Pelo celular:** na galeria, escolha as fotos › **Compartilhar › Drive** › escolha a pasta da viagem. **Pelo computador:** arraste as fotos para a pasta.
-- Até 5 fotos por viagem. A ordem segue o nome do arquivo (ex.: `1 capa.jpg`, `2.jpg`…); a primeira é a capa. Para tirar uma foto do site, apague-a da pasta.
+**Fotos, do jeito mais fácil: uma pasta por destino.** No Google Drive há a pasta **"Bora Ali - Fotos do site"**, com uma pasta para cada **destino** da Agenda (ex.: *Ilhabela*). As fotos valem para **todas as datas** daquele destino: ao repetir uma viagem em outra data, não precisa mandar as fotos de novo.
+- **Pelo celular:** na galeria, escolha as fotos › **Compartilhar › Drive** › escolha a pasta do destino. **Pelo computador:** arraste as fotos para a pasta.
+- Até 5 fotos por destino. A foto com **"capa"** no nome (ex.: `capa.jpg`) vira a capa do card; as outras seguem a ordem do nome. Para tirar uma foto do site, apague-a da pasta.
 - As fotos entram no site sozinhas a cada 30 minutos (menu **Agenda do site › Pastas de fotos: atualizar sozinho**, ligado uma vez). Para ver na hora: **Pastas de fotos: criar e atualizar agora**.
-- Viagem nova, outro destino ou outra data na Agenda: a pasta dela é criada ou renomeada na hora.
-- Se a pasta da viagem tiver fotos, ela manda nas colunas *foto 1* a *foto 5*. Se a pasta estiver vazia, valem os links colados à mão.
+- Destino novo na Agenda? A pasta dele aparece sozinha. Na pasta principal há o arquivo **"LEIA - como colocar as fotos"** com este passo a passo.
+- Se a pasta do destino tiver fotos, ela manda nas colunas *foto 1* a *foto 5*. Se a pasta estiver vazia, valem os links colados à mão.
 - Outra pessoa vai colocar fotos com a conta dela? **Pastas de fotos: liberar para alguém (e-mail)**.
 
 **Também dá para enviar pelo menu** **Bora Ali › Agenda do site › Enviar fotos de uma viagem** (as fotos vão para a pasta da viagem) ou colar na coluna o link de uma foto do Drive compartilhada como **"Qualquer pessoa com o link"**.

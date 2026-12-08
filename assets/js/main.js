@@ -200,6 +200,23 @@
     }).join('');
   }
 
+  // ---------- resumo da viagem (aparece ao passar o mouse no card) ----------
+  function cidadesDeEmbarque(v) {
+    var l = (v.embarques && v.embarques.length ? v.embarques : (CONFIG.cidadesEmbarque || [])).map(function (e) { return String(e).split('·')[0].trim(); });
+    l = l.filter(function (c, i) { return c && l.indexOf(c) === i; });
+    return l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : (l[0] || '');
+  }
+  function resumoViagem(v) {
+    if (String(v.descricao || '').trim()) return String(v.descricao).trim();
+    var partes = [];
+    if (v.obs) partes.push(String(v.obs).replace(/\.?$/, '.'));
+    if (v.inclusos) partes.push('Inclui: ' + String(v.inclusos).replace(/\.?$/, '.'));
+    var cid = cidadesDeEmbarque(v);
+    if (cid) partes.push('Embarque em ' + cid + '.');
+    if (v.local) partes.push('Destino: ' + v.local + '.');
+    return partes.join(' ');
+  }
+
   // ---------- card de viagem ----------
   function cardHTML(v, cat) {
     var idx = VIAGENS.indexOf(v);
@@ -224,7 +241,8 @@
       '<div style="position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none">' +
       '<span style="display: inline-flex; align-items: center; gap: 8px; background: #FFFFFF; color: #0A4D8C; box-shadow: 0 2px 8px rgba(6,40,77,0.15); font-weight: 700; font-size: 14px; padding: 7px 12px; border-radius: 999px">' +
       '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>' +
-      esc(v.data) + ' · ' + esc(v.dia) + '</span>' + badge + '</div></div>' +
+      esc(v.data) + ' · ' + esc(v.dia) + '</span>' + badge + '</div>' +
+      '<p class="card-desc"><strong>Sobre a viagem</strong><span>' + esc(resumoViagem(v)) + '</span></p></div>' +
       '<div style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px; flex-grow: 1">' +
       '<div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1">' +
       '<h3 style="font-family: \'Poppins\', sans-serif; margin: 0; font-weight: 600; font-size: 21px; color: #0F1B2D">' + esc(v.destino) + '</h3>' +
@@ -551,7 +569,8 @@
     clearMessages();
     $('bk-trip-name').textContent = v.destino;
     $('bk-trip-meta').textContent = [v.data, v.dia, v.obs, v.local].filter(Boolean).join(' · ');
-    $('bk-desc').textContent = v.descricao || ''; $('bk-desc').hidden = !v.descricao;
+    $('bk-desc').textContent = resumoViagem(v); $('bk-desc').hidden = false;
+    montaHero(v);
     $('bk-fotos').hidden = !(v.fotos && v.fotos.length);
     $('bk-fotos').textContent = v.fotos && v.fotos.length > 1 ? 'Ver as ' + v.fotos.length + ' fotos' : 'Ver a foto';
     $('bk-emb').innerHTML = opcoesEmbarque($('bk-emb').value);
@@ -570,7 +589,47 @@
     setTimeout(function () { $('bk-nome').focus(); }, 50);
   }
 
+  // ---------- foto em destaque no topo da reserva (passa sozinha) ----------
+  var heroTimer = null;
+  function montaHero(v) {
+    clearInterval(heroTimer); heroTimer = null;
+    var hero = $('bk-hero'), fotos = (v.fotos || []).filter(fotoUrlOk);
+    hero.classList.toggle('sem-foto', !fotos.length);
+    hero.disabled = !fotos.length;
+    hero.setAttribute('aria-label', fotos.length ? 'Ver ' + (fotos.length === 1 ? 'a foto' : 'as ' + fotos.length + ' fotos') + ' de ' + v.destino : v.destino);
+    if (!fotos.length) {
+      $('bk-hero-fotos').innerHTML = ART.SCENES[v.cena] || GENERIC_SCENE;
+      $('bk-hero-pontos').innerHTML = ''; $('bk-hero-n').hidden = true;
+      return;
+    }
+    $('bk-hero-fotos').innerHTML = fotos.map(function (u, k) {
+      return '<img src="' + esc(u) + '" alt="" decoding="async"' + (k ? ' loading="lazy"' : '') + ' class="' + (k ? '' : 'ativa') + '">';
+    }).join('');
+    $('bk-hero-n').hidden = fotos.length < 2;
+    $('bk-hero-n').textContent = fotos.length + ' fotos';
+    $('bk-hero-pontos').innerHTML = fotos.length > 1 ? fotos.map(function (u, k) { return '<i' + (k ? '' : ' class="on"') + '></i>'; }).join('') : '';
+    var imgs = $('bk-hero-fotos').querySelectorAll('img');
+    Array.prototype.forEach.call(imgs, function (im) {
+      im.addEventListener('error', function () {
+        var m = /googleusercontent\.com\/d\/([\w-]+)/.exec(im.src);
+        if (m && !im.getAttribute('data-tentou')) { im.setAttribute('data-tentou', '1'); im.src = 'https://drive.google.com/thumbnail?id=' + m[1] + '&sz=w1200'; return; }
+        im.setAttribute('data-falhou', '1');
+      });
+    });
+    if (imgs.length < 2 || !podePassar) return;
+    var i = 0;
+    heroTimer = setInterval(function () {
+      if (booking.hidden) { clearInterval(heroTimer); return; }
+      var n = imgs.length, t = 0;
+      do { i = (i + 1) % n; t++; } while (t < n && imgs[i].getAttribute('data-falhou'));
+      Array.prototype.forEach.call(imgs, function (im, j) { im.classList.toggle('ativa', j === i); });
+      Array.prototype.forEach.call($('bk-hero-pontos').children, function (p, j) { p.className = j === i ? 'on' : ''; });
+    }, 3200);
+  }
+  $('bk-hero').addEventListener('click', function () { if (viagemAtual && viagemAtual.fotos && viagemAtual.fotos.length) abrirGaleria(viagemAtual, 0, this); });
+
   function closeBooking() {
+    clearInterval(heroTimer); heroTimer = null;
     booking.hidden = true;
     document.body.classList.remove('no-scroll');
     if (lastFocus && lastFocus.focus) lastFocus.focus();

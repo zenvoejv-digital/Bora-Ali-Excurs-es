@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css">
+<link rel="stylesheet" href="/assets/css/style.css?v=5">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -209,11 +209,14 @@ R. Mal. Deodoro da Fonseca, 1117 - Vila Nova</a>
 <button type="button" class="backdrop" aria-label="Fechar reserva" data-close style="position: absolute; inset: 0; width: 100%; height: 100%; border: none; padding: 0; background: rgba(6,40,77,0.55); cursor: pointer"></button>
 <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="bk-title" style="position: relative; width: 100%; max-width: 560px; height: 100%; background: #FFFFFF; overflow-y: auto; display: flex; flex-direction: column; box-shadow: -20px 0 50px rgba(6,40,77,0.25)">
 
-<div style="background: #0A4D8C; color: #FFFFFF; padding: 22px 24px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 0; z-index: 2">
+<div style="background: #0A4D8C; color: #FFFFFF; padding: 16px 24px 12px; position: sticky; top: 0; z-index: 3">
 <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px">
 <span id="bk-title" style="font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 22px">Reservar viagem</span>
 <button type="button" data-close aria-label="Fechar" style="width: 44px; height: 44px; border-radius: 50%; border: none; background: rgba(255,255,255,0.14); color: #FFFFFF; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
 </div>
+</div>
+<div style="background: #0A4D8C; color: #FFFFFF; padding: 0 24px 22px; display: flex; flex-direction: column; gap: 14px">
+<button type="button" id="bk-hero" class="bk-hero"><span id="bk-hero-fotos" class="bk-hero-fotos"></span><span id="bk-hero-n" class="bk-hero-n" hidden></span><span id="bk-hero-pontos" class="bk-hero-pontos" aria-hidden="true"></span></button>
 <div style="background: rgba(255,255,255,0.1); border-radius: 16px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px">
 <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
 <span id="bk-trip-name" style="font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 19px"></span>
@@ -433,6 +436,6 @@ Agendar pelo WhatsApp
 <script src="/assets/js/data.js"></script>
 <script src="/assets/js/art.js"></script>
 <script src="/assets/js/autorizacao.js"></script>
-<script src="/assets/js/main.js"></script>
+<script src="/assets/js/main.js?v=5"></script>
 </body>
 </html>
