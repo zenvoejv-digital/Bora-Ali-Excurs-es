@@ -39,9 +39,12 @@ var CAB_RESERVAS = ['Recebido em', 'Código', 'Status', 'ID viagem', 'Destino', 
   'Contratante é (menor)', 'Responsável (nome)', 'Responsável é', 'Responsável (CPF)', 'Responsável (RG)', 'Responsável (telefone)',
   'Link da autorização', 'Autorização entregue', 'Responsável (nascimento)', 'Responsável (e-mail)',
   'Prazo do sinal', 'Link de pagamento', 'Sinal pago em', 'Confirmação ao cliente', 'Aniversariante do mês',
-  'Contrato', 'Contrato assinado em', 'Contrato (PDF)', 'Comprovante do sinal', 'Pix conferido'];
+  'Contrato', 'Contrato assinado em', 'Contrato (PDF)', 'Comprovante do sinal', 'Pix conferido', 'Quitar até'];
 var COL_NIVER = 43;
-var COL_CONTRATO = 44, COL_CT_EM = 45, COL_CT_PDF = 46, COL_COMPROV = 47, COL_CONFERIDO = 48;
+var COL_CONTRATO = 44, COL_CT_EM = 45, COL_CT_PDF = 46, COL_COMPROV = 47, COL_CONFERIDO = 48, COL_QUITAR = 49;
+// QUITAÇÃO: o cliente tem estes dias, depois do sinal, para pagar o restante. Passou sem quitar, a reserva é cancelada sozinha e a vaga volta para o site.
+// (se a viagem for antes disso, o prazo é o dia da viagem)
+var DIAS_PARA_QUITAR = 10;
 var COL_PRAZO = 39, COL_LINKPAG = 40, COL_PAGOEM = 41, COL_CONFIRMA = 42;
 var SEM_VAGA = ['Cancelada', 'Prazo vencido'];   // status que não ocupam lugar no ônibus
 // colunas (1 = A) usadas pelas autorizações
@@ -65,7 +68,7 @@ var AGENDA_EXTRAS = [
   { k: 'inclusos', h: 'contrato: serviços inclusos', nota: 'Vai para o contrato do cliente. Ex.: Transporte ida e volta; ingresso do parque; seguro viagem.\nVazio = "' + 'Transporte rodoviário de ida e volta."' },
   { k: 'naoInclusos', h: 'contrato: não inclusos', nota: 'Vai para o contrato do cliente. Ex.: Alimentação; passeios opcionais.\nVazio = texto padrão (alimentação, ingressos e despesas pessoais).' },
   { k: 'grupoMinimo', h: 'contrato: grupo mínimo', nota: 'Quantos passageiros a viagem precisa para sair (cláusula 5 do contrato). Ex.: 30.\nVazio = usa GRUPO_MINIMO_PADRAO do código.' },
-  { k: 'quitacao', h: 'contrato: prazo de quitação', nota: 'Até quando o restante deve ser pago. Ex.: Até 7 dias antes da viagem.\nVazio = usa PRAZO_QUITACAO_PADRAO do código.' },
+  { k: 'quitacao', h: 'contrato: prazo de quitação', nota: 'Não precisa preencher: o prazo de quitação agora é automático (DIAS_PARA_QUITAR dias depois do sinal, ou o dia da viagem). Ele aparece na coluna "Quitar até" da aba Reservas e no contrato.' },
   { k: 'reservadas', h: 'reservadas', calc: true, nota: 'Calculado sozinho: passageiros desta viagem na aba Reservas (sem Cancelada e Prazo vencido). Não digite aqui.' },
   { k: 'restantes', h: 'restantes', calc: true, nota: 'Calculado sozinho: vagas - reservadas. Não digite aqui.' }
 ];
@@ -1063,13 +1066,72 @@ function conferirPagamentos(silencioso) {
       res.vencidos.push(codigo);
     }
   });
-  if (res.vencidos.length || res.pagos.length) limparCacheAgenda_();
+  // QUITAÇÃO: só pagou o sinal e passou do prazo de quitação → cancela e libera a vaga
+  res.cancelados = [];
+  try { garantirColunasReservas_(); res.cancelados = cancelarNaoQuitadas_(sh, agora); } catch (e) { /* tenta de novo na próxima conferência */ }
+  if (res.vencidos.length || res.pagos.length || res.cancelados.length) limparCacheAgenda_();
   return res;
+}
+// prazo para quitar: DIAS_PARA_QUITAR dias depois do sinal (fim do dia), sem passar do dia da viagem
+function inicioViagem_(data) {
+  if (data instanceof Date) data = Utilities.formatDate(data, 'America/Sao_Paulo', 'dd/MM');
+  var t = String(data || ''), mm = t.match(/\d{1,2}\/\d{1,2}/g);
+  if (!mm) return null;
+  var p = /(\d{1,2})/.exec(t), dia = +p[1], mes = +mm[0].split('/')[1];
+  if (/^\s*\d{1,2}\/\d{1,2}/.test(t)) { dia = +mm[0].split('/')[0]; }
+  var d = new Date(AUT_.anoDe(dia, mes), mes - 1, dia, 0, 0, 0);
+  var f = AUT_.fimDe(t);
+  if (f && d > f) d.setFullYear(d.getFullYear() - 1);
+  return d;
+}
+function prazoQuitacao_(base, dataViagem) {
+  var lim = new Date(base.getTime() + DIAS_PARA_QUITAR * 86400000); lim.setHours(23, 59, 0, 0);
+  var ini = inicioViagem_(dataViagem);
+  if (ini && ini < lim) lim = ini;               // a viagem é antes: quita até o dia da viagem
+  return lim > base ? lim : null;                // sinal pago em cima da hora: sem cancelamento automático
+}
+function cancelarNaoQuitadas_(sh, agora) {
+  var dados = sh.getRange(2, 1, sh.getLastRow() - 1, CAB_RESERVAS.length).getValues(), out = [];
+  dados.forEach(function (l, i) {
+    if (!/^Contratante/.test(l[6]) || l[2] !== 'Sinal pago') return;
+    var lim = l[COL_QUITAR - 1];
+    if (!(lim instanceof Date)) {
+      // reserva antiga (de antes desta regra): o prazo começa a contar de hoje
+      lim = prazoQuitacao_(agora, l[5]);
+      if (lim) sh.getRange(i + 2, COL_QUITAR).setValue(lim).setNumberFormat('dd/mm/yyyy');
+      else sh.getRange(i + 2, COL_QUITAR).setValue('no embarque');
+      return;
+    }
+    if (lim > agora) return;
+    var codigo = l[1], quando = Utilities.formatDate(agora, 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm');
+    dados.forEach(function (o, k) {
+      if (o[1] !== codigo || ['Sinal pago', 'Aguardando sinal', 'Prazo vencido'].indexOf(o[2]) < 0) return;
+      sh.getRange(k + 2, 3).setValue('Cancelada').setNote('Cancelada sozinha em ' + quando + ': o restante não foi quitado até ' +
+        Utilities.formatDate(lim, 'America/Sao_Paulo', 'dd/MM/yyyy') + '. A vaga voltou para o site. Se o cliente pagou, mude para "Pago".');
+    });
+    sh.getRange(i + 2, 24).setValue(String(l[23] || '') + ' [Cancelada sozinha em ' + quando + ': não quitou até ' + Utilities.formatDate(lim, 'America/Sao_Paulo', 'dd/MM') + ']');
+    // link para avisar o cliente no WhatsApp
+    var tel = telWa_(l[12]), primeiro = String(l[7]).trim().split(/\s+/)[0];
+    if (tel) {
+      var msg = 'Olá, ' + primeiro + '! Aqui é da ' + NOME_AGENCIA + '. A sua reserva ' + codigo + ' (' + l[4] + ', ' + l[5] + ') foi cancelada porque o restante não foi pago até ' +
+        Utilities.formatDate(lim, 'America/Sao_Paulo', 'dd/MM') + ', como combinado no contrato. Se quiser conversar sobre isso, é só responder aqui.';
+      sh.getRange(i + 2, COL_CONFIRMA).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Avisar o cliente do cancelamento')
+        .setLinkUrl('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg)).build());
+    }
+    out.push(codigo);
+  });
+  if (out.length) {
+    var b = SpreadsheetApp.getActive().getSheetByName(ABA_BUSCA);
+    if (b) b.getRange('A3').setValue('✕ Cancelada(s) por falta de quitação: ' + out.join(', ') + '  →  avise o cliente pelo link na coluna "Confirmação ao cliente".');
+    try { atualizarGrupos_(); } catch (e) {}
+  }
+  return out;
 }
 function conferirPagamentosMenu() {
   var r = conferirPagamentos(false);
   SpreadsheetApp.getUi().alert((tokenMP_() ? 'Sinais pagos agora: ' + (r.pagos.join(', ') || 'nenhum') + '\n' : '') +
-    'Prazos vencidos (vaga liberada): ' + (r.vencidos.join(', ') || 'nenhum'));
+    'Prazos vencidos (vaga liberada): ' + (r.vencidos.join(', ') || 'nenhum') + '\n' +
+    'Canceladas por falta de quitação: ' + ((r.cancelados || []).join(', ') || 'nenhuma'));
 }
 function conferirPagamentosAgendado() { conferirPagamentos(true); try { desativarViagensPassadas_(false); } catch (e) { /* segue */ } try { atualizarGrupos_(); } catch (e) { /* segue */ } }
 function ativarConferenciaPagamentos() {
@@ -1152,6 +1214,10 @@ function aplicarStatusNaReserva_(sh, codigo, status) {
     if (l[2] !== status && !(pago && l[2] === 'Cancelada' && !/^Contratante/.test(l[6]))) sh.getRange(i + 2, 3).setValue(status);
     if (pago && /^Contratante/.test(l[6])) {
       if (!l[COL_PAGOEM - 1]) sh.getRange(i + 2, COL_PAGOEM).setValue(new Date()).setNumberFormat('dd/mm/yyyy hh:mm');
+      if (status === 'Sinal pago' && !(l[COL_QUITAR - 1] instanceof Date)) {
+        var lim = prazoQuitacao_(l[COL_PAGOEM - 1] instanceof Date ? l[COL_PAGOEM - 1] : new Date(), l[5]);
+        if (lim) sh.getRange(i + 2, COL_QUITAR).setValue(lim).setNumberFormat('dd/mm/yyyy');
+      }
       if (l[2] === 'Prazo vencido') sh.getRange(i + 2, 24).setValue(String(l[23] || '') + ' [pago depois do prazo: conferir se ainda há vaga]');
     }
   });
@@ -2121,6 +2187,7 @@ function garantirColunasReservas_() {
   cab.setValues([CAB_RESERVAS.slice(COL_CONTRATO - 1)]).setFontWeight('bold').setFontColor('#FFFFFF').setWrap(true);
   sh.getRange(1, COL_CONTRATO, 1, 3).setBackground('#06284D');
   sh.getRange(1, COL_COMPROV, 1, 2).setBackground('#7A3608');
+  sh.getRange(1, COL_QUITAR).setBackground('#8A1C1C').setNote('Prazo para o cliente quitar o restante (' + DIAS_PARA_QUITAR + ' dias depois do sinal, ou o dia da viagem se for antes). Passou sem a reserva estar "Pago", ela é cancelada sozinha e a vaga volta para o site. Para dar mais prazo a um cliente, mude a data aqui.');
   sh.getRange(1, COL_CONTRATO).setNote('Contrato digital: o link vai junto com a confirmação no WhatsApp. Muda para "Assinado ✓" quando o cliente assina pelo site.');
   sh.getRange(1, COL_COMPROV).setNote('Comprovante do Pix que o cliente anexou no site. Ao anexar, a reserva vira "Sinal pago" sozinha. Fica amarelo até alguém conferir no app do Bradesco e marcar "Pix conferido".');
   sh.getRange(1, COL_CONFERIDO).setNote('Marque depois de ver no app do Bradesco que o Pix entrou. Se o Pix não entrou, mude o Status para "Cancelada".');
@@ -2178,7 +2245,7 @@ function dadosContrato_(codigo) {
     destino: c[4] + (v.local && v.local.toLowerCase() !== String(c[4]).toLowerCase() ? ' (' + v.local + ')' : ''),
     data: c[5] + (v.dia ? ' · ' + v.dia : ''), embarque: c[15], passageiros: nomes, qtd: nomes.length,
     total: brl_(total), forma: formaTxt,
-    quitacao: c[2] === 'Pago' ? 'Quitado' + pagoEm + '.' : (v.quitacao || PRAZO_QUITACAO_PADRAO),
+    quitacao: c[2] === 'Pago' ? 'Quitado' + pagoEm + '.' : textoQuitacao_(cv[COL_QUITAR - 1], cv[COL_PAGOEM - 1], c[5]),
     inclusos: v.inclusos || INCLUSOS_PADRAO, naoInclusos: v.naoInclusos || NAO_INCLUSOS_PADRAO,
     grupoMinimo: String(v.grupoMinimo || GRUPO_MINIMO_PADRAO || '').trim(),
     assinadoEm: emCt instanceof Date ? emCt : null, pdf: sh.getRange(linha, COL_CT_PDF).getRichTextValue() ? (sh.getRange(linha, COL_CT_PDF).getRichTextValue().getLinkUrl() || '') : ''
@@ -2187,7 +2254,7 @@ function dadosContrato_(codigo) {
 
 // Texto do contrato (o mesmo que o cliente lê no site e que vai para o PDF)
 var CLAUSULAS_ = [
-  ['1. RESERVA E PAGAMENTO', 'A reserva será confirmada mediante o pagamento acordado entre as partes. O valor integral deverá ser quitado até a data estabelecida pela agência no momento da contratação.'],
+  ['1. RESERVA E PAGAMENTO', 'A reserva será confirmada mediante o pagamento acordado entre as partes. O valor integral deverá ser quitado até a data indicada em "Prazo de quitação". Caso o valor restante não seja quitado até essa data, a reserva será cancelada automaticamente e a vaga liberada, aplicando-se ao valor já pago as condições de cancelamento deste contrato.'],
   ['2. TRANSPORTE', 'O transporte será realizado em ônibus, micro-ônibus ou van, conforme a quantidade de passageiros confirmados para a excursão, utilizando veículos devidamente regularizados e respeitando as condições ofertadas e as normas de segurança.'],
   ['3. CONDIÇÕES CLIMÁTICAS', 'A excursão não será cancelada exclusivamente em razão de previsões meteorológicas, possibilidade de chuva, tempo nublado ou ausência de sol. Em situações que comprometam a segurança dos passageiros, como eventos climáticos severos, interdições de rodovias ou determinações das autoridades competentes, a agência poderá alterar, remarcar ou cancelar a viagem, respeitando os direitos do consumidor. A desistência voluntária motivada por previsão climática estará sujeita às condições de cancelamento deste contrato.'],
   ['4. CANCELAMENTO E DESISTÊNCIA PELO CONTRATANTE', 'Toda solicitação de cancelamento deverá ser formalizada por escrito, inclusive via WhatsApp. Fora das hipóteses legais de reembolso integral, poderão ser descontados custos efetivamente incorridos, comprovados e proporcionais, conforme as condições previamente informadas ao contratante. O não comparecimento no embarque será considerado desistência, observadas as condições de reembolso aplicáveis. Nas contratações realizadas fora do estabelecimento comercial, será respeitado o direito legal de arrependimento de sete dias, quando aplicável.'],
@@ -2583,4 +2650,12 @@ function organizarAgendaPorCategoria_(a, alvo) {
     limparCacheAgenda_();
     return linhaAlvo;
   } finally { lock.releaseLock(); }
+}
+
+// texto do prazo de quitação no contrato
+function textoQuitacao_(lim, pagoEm, dataViagem) {
+  if (!(lim instanceof Date)) lim = prazoQuitacao_(pagoEm instanceof Date ? pagoEm : new Date(), dataViagem);
+  if (!(lim instanceof Date)) return 'Até o dia do embarque.';
+  return 'Até ' + Utilities.formatDate(lim, 'America/Sao_Paulo', 'dd/MM/yyyy') + ' (' + DIAS_PARA_QUITAR + ' dias após o pagamento do sinal, ou o dia da viagem, o que vier antes). ' +
+    'Se o restante não for pago até essa data, a reserva é cancelada automaticamente e a vaga é liberada.';
 }

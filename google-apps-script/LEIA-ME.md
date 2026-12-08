@@ -154,6 +154,17 @@ Mudar o status na linha do **contratante** vale para a reserva inteira (por exem
 
 **Confirmação automática no futuro:** o Bradesco tem uma API de Pix para empresas que avisa quando o Pix entra. Ela exige contrato com o gerente e certificado digital. Se um dia for ligada, a planilha pode confirmar o Pix sozinha. Hoje o Sinal pago é marcado pelo comprovante anexado e a conferência no Bradesco é feita à mão (coluna Pix conferido).
 
+## Prazo para quitar (cancelamento automático)
+
+Depois que o sinal é pago, o cliente tem **10 dias para quitar o restante** (se a viagem for antes disso, o prazo é o dia da viagem). O prazo aparece na coluna **"Quitar até"** da aba Reservas e no contrato do cliente.
+
+- Quando o cliente quitar, mude o Status para **Pago**: aí não há cancelamento.
+- Se passar do prazo e a reserva ainda estiver em **Sinal pago**, a planilha **cancela sozinha** (Status = Cancelada) e a vaga volta para o site. A conferência roda a cada 10 minutos.
+- Na reserva cancelada aparece, na coluna **"Confirmação ao cliente"**, o link **"Avisar o cliente do cancelamento"** (WhatsApp com a mensagem pronta), e a aba Buscar mostra o aviso.
+- Para dar **mais prazo** a um cliente, é só mudar a data na coluna "Quitar até".
+- Para mudar os 10 dias para outro número, altere `DIAS_PARA_QUITAR` no começo do código.
+- Reservas que já estavam com sinal pago antes desta regra ganharam 10 dias contando do dia em que a regra entrou.
+
 ## Agenda separada por categoria
 
 Na aba **Agenda**, as viagens ficam agrupadas por categoria, cada grupo com uma **faixa colorida** no topo: **PRAIAS**, **FIM DE SEMANA**, **PARQUES**, **NATUREZA** e **PASSEIOS** (com quantas viagens tem cada uma). Dentro de cada grupo, as viagens seguem a ordem das datas; as que já saíram do site (ativo = não) ficam no fim do grupo.
