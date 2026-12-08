@@ -1607,10 +1607,12 @@ function salvarFotosViagem(id, arquivos, substituir) {
   var v = lerLinhasAgenda_(true).filter(function (x) { return x.id === id; })[0];
   if (!v) return { ok: false, msg: 'Viagem não encontrada.' };
   var raiz = pastaRaizFotos_(), pasta = pastaDaViagem_(raiz, pastasDasViagens_(raiz), v);
+  var datas = datasNoSite_(lerLinhasAgenda_(true)), subP = subpastaDaViagem_(pasta, subpastasDe_(pasta), v, (datas[chaveDestino_(v.destino)] || 0) > 1);
+  if (subP) pasta = subP;   // destino com várias datas: as fotos vão só para esta data
   var tem = fotosDaPasta_(pasta, true);
   if (substituir) { tem.forEach(function (x) { try { x.setTrashed(true); } catch (e) {} }); tem = []; }
   var livres = Math.max(0, 5 - tem.length);
-  if (!livres) return { ok: false, msg: 'Este destino já tem 5 fotos na pasta. Marque "Trocar as fotos atuais" ou apague uma na pasta "' + pasta.getName() + '".' };
+  if (!livres) return { ok: false, msg: 'Esta pasta já tem 5 fotos. Marque "Trocar as fotos atuais" ou apague uma na pasta "' + pasta.getName() + '".' };
   var postas = 0;
   arquivos.slice(0, livres).forEach(function (arq, k) {
     var n = ('0' + (tem.length + k + 1)).slice(-2);
@@ -1620,7 +1622,7 @@ function salvarFotosViagem(id, arquivos, substituir) {
   sincronizarFotosPastas(v.id);
   var sobra = arquivos.length - postas;
   return { ok: true, msg: postas + (postas === 1 ? ' foto colocada' : ' fotos colocadas') + ' em ' + v.destino + ' (pasta "' + pasta.getName() + '"). Ao recarregar o site, ' +
-    (postas === 1 ? 'ela já aparece' : 'elas já aparecem') + '.' + (sobra > 0 ? ' ' + sobra + ' ficaram de fora (máximo de 5 por destino).' : '') };
+    (postas === 1 ? 'ela já aparece' : 'elas já aparecem') + '.' + (sobra > 0 ? ' ' + sobra + ' ficaram de fora (máximo de 5 por pasta).' : '') };
 }
 var HTML_FOTOS_ = '<!DOCTYPE html><html><head><base target="_top"><style>' +
   'body{font-family:Arial,sans-serif;color:#0F1B2D;margin:0;padding:4px 6px;font-size:14px}label{font-weight:bold;display:block;margin:14px 0 6px}' +
@@ -1919,11 +1921,14 @@ function pastaDaViagem_(raiz, mapa, v) {
 // arquivo de instruções na pasta principal (para quem abre pelo celular)
 function garantirLeiaFotos_(raiz) {
   var nome = 'LEIA - como colocar as fotos.txt';
-  if (raiz.getFilesByName(nome).hasNext()) return;
-  raiz.createFile(nome, [
+  var texto = [
     'FOTOS DO SITE BORA ALI',
     '',
-    'Aqui tem uma pasta para cada DESTINO (ex.: Ilhabela). As fotos valem para todas as datas desse destino.',
+    'Aqui tem uma pasta para cada DESTINO (ex.: Copacabana). As fotos dela valem para todas as datas desse destino.',
+    '',
+    'FOTOS DIFERENTES POR DATA: quando o destino tem mais de uma data no site, dentro da pasta dele aparece',
+    'uma subpasta para cada data (ex.: "31/12 - Reveillon" e "07/02 - Bate e volta"). Foto colocada na subpasta',
+    'vale só para aquela data. Subpasta vazia = usa as fotos gerais do destino.',
     '',
     'COMO COLOCAR PELO CELULAR:',
     '1. Na galeria, escolha as fotos (até 5).',
@@ -1938,8 +1943,41 @@ function garantirLeiaFotos_(raiz) {
     '- Para tirar uma foto do site, apague da pasta.',
     '- O site atualiza sozinho em até 30 minutos. Para ver na hora: na planilha, menu Bora Ali > Agenda do site > Pastas de fotos: criar e atualizar agora.',
     '- Destino novo na Agenda? A pasta dele aparece aqui sozinha.'
-  ].join('\n'), MimeType.PLAIN_TEXT);
+  ].join('\n');
+  var it = raiz.getFilesByName(nome);
+  if (it.hasNext()) { var arq = it.next(); try { if (arq.getBlob().getDataAsString() !== texto) arq.setContent(texto); } catch (e) {} return; }
+  raiz.createFile(nome, texto, MimeType.PLAIN_TEXT);
 }
+// SUBPASTA POR DATA: dentro da pasta do destino, cada data tem a sua (ex.: "Copacabana › 31/12 - Réveillon").
+// Fotos na subpasta valem só para aquela data; subpasta vazia = usa as fotos gerais do destino.
+// As subpastas são criadas sozinhas quando o destino tem mais de uma data no site.
+function nomeSubpasta_(v) { return (String(v.data || '').trim() + (v.obs ? ' - ' + String(v.obs).trim() : '')).replace(/\s+/g, ' ').slice(0, 80) || v.id; }
+function subpastasDe_(pasta) {
+  var mapa = {}, it = pasta.getFolders();
+  while (it.hasNext()) { var f = it.next(); if (f.isTrashed()) continue; var m = /viagem:(\S+)/.exec(f.getDescription() || ''); if (m) mapa[m[1]] = f; }
+  return mapa;
+}
+function subpastaDaViagem_(pasta, subs, v, criar) {
+  var f = subs[v.id], nome = nomeSubpasta_(v);
+  if (!f && criar) {
+    f = pasta.createFolder(nome);
+    f.setDescription('viagem:' + v.id + ' · Fotos só de ' + v.destino + ' em ' + v.data + '. Vazia = usa as fotos gerais da pasta ' + pasta.getName() + '.');
+    subs[v.id] = f;
+  } else if (f && f.getName() !== nome) f.setName(nome);
+  return f || null;
+}
+function linksPublicos_(arquivos) {
+  return arquivos.map(function (x) {
+    try { if (x.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) x.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { /* segue */ }
+    return 'https://drive.google.com/file/d/' + x.getId() + '/view';
+  });
+}
+function datasNoSite_(todasV) {
+  var c = {};
+  todasV.forEach(function (v) { if (v.ativo !== 'não' && v.ativo !== 'nao') { var k = chaveDestino_(v.destino); c[k] = (c[k] || 0) + 1; } });
+  return c;
+}
+
 function fotosDaPasta_(f, todas) {
   var l = [], it = f.getFiles();
   while (it.hasNext()) { var a = it.next(); if (/^image\//.test(a.getMimeType()) && !a.isTrashed()) l.push(a); }
@@ -1958,29 +1996,29 @@ function sincronizarFotosPastas(soId) {
   var linksPasta = m.pastaFotos && a.getLastRow() > 1 ? a.getRange(2, m.pastaFotos, a.getLastRow() - 1, 1).getRichTextValues() : [];
   var cols = [1, 2, 3, 4, 5].map(function (k) { return m['foto' + k]; });
   var tudo = a.getRange(1, 1, a.getLastRow(), a.getLastColumn()).getDisplayValues();
-  var raiz = pastaRaizFotos_(), mapa = pastasDasViagens_(raiz), props = PropertiesService.getScriptProperties(), mudou = 0, porDestino = {};
+  var raiz = pastaRaizFotos_(), mapa = pastasDasViagens_(raiz), props = PropertiesService.getScriptProperties(), mudou = 0, porDestino = {}, subsDe = {};
   // só viagens ativas (as que já passaram ficam com ativo = "não" e não gastam tempo); um id pedido sempre entra
   var todasV = lerLinhasAgenda_(true), destinoPedido = '';
   if (typeof soId === 'string' && soId) todasV.forEach(function (v) { if (v.id === soId) destinoPedido = chaveDestino_(v.destino); });
+  var datas = datasNoSite_(todasV);
   todasV.forEach(function (v) {
     if (typeof soId === 'string' && soId) { if (chaveDestino_(v.destino) !== destinoPedido) return; }
     else if (v.ativo === 'não' || v.ativo === 'nao') return;
     var k = chaveDestino_(v.destino);
     if (!k) return;
     var pasta = pastaDaViagem_(raiz, mapa, v);
-    // link "Abrir pasta de fotos" na linha da viagem
-    if (pasta && m.pastaFotos) {
-      var rt = linksPasta[v.linha - 2] && linksPasta[v.linha - 2][0], urlP = pasta.getUrl();
+    if (!pasta) return;
+    if (!subsDe[k]) subsDe[k] = subpastasDe_(pasta);
+    var sub = subpastaDaViagem_(pasta, subsDe[k], v, (datas[k] || 0) > 1);
+    // link "Abrir pasta de fotos" na linha da viagem (a subpasta da data, quando existe)
+    if (m.pastaFotos) {
+      var rt = linksPasta[v.linha - 2] && linksPasta[v.linha - 2][0], urlP = (sub || pasta).getUrl();
       if (!rt || rt.getLinkUrl() !== urlP || rt.getText() !== 'Abrir pasta de fotos')
         a.getRange(v.linha, m.pastaFotos).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir pasta de fotos').setLinkUrl(urlP).build());
     }
-    if (!porDestino[k]) {
-      porDestino[k] = fotosDaPasta_(pasta).map(function (x) {
-        try { if (x.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) x.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { /* segue */ }
-        return 'https://drive.google.com/file/d/' + x.getId() + '/view';
-      });
-    }
-    var links = porDestino[k];
+    if (!porDestino[k]) porDestino[k] = linksPublicos_(fotosDaPasta_(pasta));
+    var proprias = sub ? fotosDaPasta_(sub) : [];
+    var links = proprias.length ? linksPublicos_(proprias) : porDestino[k];   // fotos da data ou, se não tiver, as gerais do destino
     var atuais = cols.map(function (c) { return tudo[v.linha - 1][c - 1]; });
     var chave = 'FOTOS_PASTA_' + v.id, ultima = props.getProperty(chave) || '';
     var escreve = function (lista) { cols.forEach(function (c, k) { a.getRange(v.linha, c).setValue(lista[k] || ''); }); mudou++; };
