@@ -1849,12 +1849,19 @@ function chaveDestino_(d) {
 function nomePastaViagem_(v) { return String(v.destino || '').replace(/\s+/g, ' ').replace(/[\/\\]/g, '-').trim(); }
 // { chave do destino: pasta } pela descrição "destino:..." de cada pasta (sobrevive a renomear).
 // Na primeira vez, junta as fotos das pastas antigas (uma por data) na pasta do destino.
+var PASTAS_SOLTAS_ = {};   // pastas criadas à mão (sem descrição): adotadas pelo nome do destino
 function pastasDasViagens_(raiz) {
   var mapa = {}, antigas = [], it = raiz.getFolders();
+  PASTAS_SOLTAS_ = {};
   while (it.hasNext()) {
     var f = it.next(); if (f.isTrashed()) continue;
     var d = f.getDescription() || '', m = /destino:([\w-]+)/.exec(d);
-    if (m) mapa[m[1]] = f; else if (/id:[\w-]+/.test(d)) antigas.push(f);
+    if (m) mapa[m[1]] = f;
+    else if (/id:[\w-]+/.test(d)) antigas.push(f);
+    else if (!/antiga/.test(d)) {
+      var nome = String(f.getName());
+      [chaveDestino_(nome), chaveDestino_(nome.split(' - ')[0])].forEach(function (k) { if (k && !PASTAS_SOLTAS_[k]) PASTAS_SOLTAS_[k] = f; });
+    }
   }
   if (antigas.length) migrarPastasPorData_(raiz, mapa, antigas);
   garantirLeiaFotos_(raiz);
@@ -1868,6 +1875,10 @@ function migrarPastasPorData_(raiz, mapa, antigas) {
     var destino = porId[id] || String(f.getName()).replace(/\s+-\s+[^-]*\d[^-]*$/, '').trim();
     if (!destino) return;
     var alvo = pastaDaViagem_(raiz, mapa, { destino: destino }), it = f.getFiles(), sobrou = false;
+    if (!alvo || alvo.getId() === f.getId()) {
+      if (!alvo && !f.getFiles().hasNext() && !f.getFolders().hasNext()) { try { f.setTrashed(true); } catch (e) {} return; }   // pasta vazia sem destino
+      f.setDescription(String(f.getDescription()).replace(/id:[\w-]+/, 'antiga')); return;
+    }
     while (it.hasNext()) { var a = it.next(); if (a.isTrashed()) continue; try { a.moveTo(alvo); } catch (e) { sobrou = true; } }
     if (!sobrou && !f.getFolders().hasNext()) { try { f.setTrashed(true); } catch (e) {} }
     else f.setDescription(String(f.getDescription()).replace(/id:[\w-]+/, 'antiga'));
@@ -1876,6 +1887,11 @@ function migrarPastasPorData_(raiz, mapa, antigas) {
 function pastaDaViagem_(raiz, mapa, v) {
   var k = chaveDestino_(v.destino), nome = nomePastaViagem_(v), f = mapa[k];
   if (!k) return null;
+  if (!f && PASTAS_SOLTAS_[k]) {   // o gestor já criou a pasta à mão: usa ela
+    f = PASTAS_SOLTAS_[k]; delete PASTAS_SOLTAS_[k];
+    f.setDescription('destino:' + k + ' · Fotos de ' + nome + ' para o site (todas as datas deste destino). Até 5 fotos; a que tiver "capa" no nome vira a capa.');
+    mapa[k] = f; return f;   // mantém o nome que o gestor deu
+  }
   if (!f) {
     f = raiz.createFolder(nome);
     f.setDescription('destino:' + k + ' · Fotos de ' + nome + ' para o site (todas as datas deste destino). Até 5 fotos; a que tiver "capa" no nome vira a capa.');
@@ -1920,7 +1936,8 @@ function fotosDaPasta_(f, todas) {
 function sincronizarFotosPastas(soId) {
   var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA);
   if (!a || a.getLastRow() < 2) return 0;
-  var m = mapaAgenda_(a); if (!m.foto1) return 0;
+  var m = mapaAgenda_(a);
+  if (!m.foto1) { try { prepararAbaAgenda_(a); } catch (e) { /* segue */ } m = mapaAgenda_(a); if (!m.foto1) return 0; }   // as colunas de foto foram apagadas: recria
   var cols = [1, 2, 3, 4, 5].map(function (k) { return m['foto' + k]; });
   var tudo = a.getRange(1, 1, a.getLastRow(), a.getLastColumn()).getDisplayValues();
   var raiz = pastaRaizFotos_(), mapa = pastasDasViagens_(raiz), props = PropertiesService.getScriptProperties(), mudou = 0, porDestino = {};
