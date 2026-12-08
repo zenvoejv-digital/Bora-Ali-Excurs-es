@@ -473,3 +473,15 @@ html,body{overflow-x:clip}
   background:linear-gradient(180deg,rgba(6,40,77,0) 0,rgba(6,40,77,.88) 26px,rgba(6,40,77,.96) 100%)}
 .card-topo.tem-foto .card-desc span{-webkit-line-clamp:3}
 .card-topo.tem-foto .card-pontos{top:auto;bottom:auto;top:50px}
+
+/* ---- card "selecionado" ao passar o mouse: cresce mais, ganha contorno e os outros ficam em segundo plano ---- */
+@media (hover:hover){
+  .card{transition:transform .4s cubic-bezier(.2,.8,.2,1),box-shadow .4s ease,opacity .35s ease,filter .35s ease,outline-color .3s ease;outline:3px solid transparent;outline-offset:0}
+  .card:hover,.card:focus-within{transform:translateY(-10px) scale(1.08);z-index:5;outline-color:#F47B20;
+    box-shadow:0 30px 60px rgba(6,40,77,.35),0 0 0 6px rgba(244,123,32,.18)}
+  .cards-grade:hover .card:not(:hover):not(:focus-within){opacity:.72;filter:saturate(.75);transform:scale(.97)}
+  .card:hover .btn[data-reservar]{background:#06284D !important;color:#FFFFFF !important}
+}
+@media (hover:hover) and (prefers-reduced-motion: reduce){
+  .card:hover,.card:focus-within,.cards-grade:hover .card:not(:hover){transform:none}
+}
