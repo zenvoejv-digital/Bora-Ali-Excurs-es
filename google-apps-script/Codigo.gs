@@ -59,7 +59,7 @@ var AGENDA_EXTRAS = [
   { k: 'local', h: 'local', nota: 'Onde fica o passeio (ex.: Ilhabela - SP). Aparece no card do site e na reserva.' },
   { k: 'embarques', h: 'embarques', nota: 'Pontos de embarque SÓ desta viagem, separados por ponto e vírgula. Ex.: Salto · Rodoviária; Itu · Tenda. Vazio = todos os pontos de sempre.' },
   { k: 'gratis', h: 'criança grátis até (idade)', nota: 'Até esta idade a criança não paga (no colo). Ex.: 5. Vazio = regra geral do site (até 4 anos).' },
-  { k: 'valoresCrianca', h: 'valores de criança', nota: 'Preço ou desconto por faixa de idade, separados por ponto e vírgula.\nEx.: 5 a 8 = 50%; 9 a 11 = 199,99\nQuem está fora das faixas paga o valor normal.' },
+  { k: 'valoresCrianca', h: 'valores de criança', nota: 'Preço ou desconto por faixa de idade.\nEx.: 5 a 8 = 199,99; 9 a 11 = 50%\nTambém vale: De 5 a 8 anos 260,00 · a partir de 9 anos = 150 · 5-8 = 1.100\nQuem está fora das faixas paga o valor normal. Ao editar, aparece um aviso dizendo como o site entendeu.' },
   { k: 'avisoCrianca', h: 'aviso de criança', nota: 'Texto extra mostrado na reserva. Ex.: Criança acima de 1 metro paga o ingresso do parque.' },
   { k: 'foto1', h: 'foto 1', nota: 'Até 5 fotos por viagem. Use o menu Bora Ali › Agenda do site › Enviar fotos de uma viagem, ou cole aqui o link da foto (Google Drive compartilhado como "Qualquer pessoa com o link" ou link direto da imagem). A foto 1 vira a capa do card.' },
   { k: 'foto2', h: 'foto 2' }, { k: 'foto3', h: 'foto 3' }, { k: 'foto4', h: 'foto 4' }, { k: 'foto5', h: 'foto 5' },
@@ -1549,25 +1549,48 @@ function desativarViagensPassadas_(forcar) {
   return n;
 }
 
-// "5 a 8 = 50%; 9 a 11 = 199,99; 3 = 0" -> faixas
-function faixasCrianca_(t) {
-  var out = [];
-  String(t || '').split(/[;\n]+/).forEach(function (p) {
-    var m = /^\s*(\d{1,2})\s*(?:(?:a|até|ate|-)\s*(\d{1,2}))?\s*(?:anos?)?\s*[=:]\s*(?:R\$\s*)?([\d.,]+)\s*(%?)\s*$/i.exec(p);
-    if (!m) return;
-    var de = +m[1], ate = m[2] ? +m[2] : de;
+// Valores de criança escritos do jeito que a agência escreve. Exemplos que funcionam:
+// "5 a 8 = 199,99; 9 a 11 = 50%"   "De 5 a 8 anos = 199,99"   "5 a 8 anos 260,00, a partir de 9 anos valor normal"
+// "5-8 = 850 9 anos = 899,99"      "5-8 = 1.100" (ou 1,100 = mil e cem)   "a partir de 5 anos = 150"
+// Faixa com o mesmo preço do adulto (ou "valor normal") é ignorada: quem está fora das faixas paga o valor normal.
+function valorBr_(t) {
+  t = String(t).trim();
+  var m = /^(\d{1,3}(?:[.,]\d{3})+)(?:,(\d{1,2}))?$/.exec(t);          // 1.100 · 1,100 · 1.100,00 = milhar
+  if (m) return Number(m[1].replace(/[.,]/g, '') + (m[2] ? '.' + m[2] : ''));
+  return numero_(t);
+}
+function faixasCrianca_(t, valorAdulto) {
+  var out = [], txt = String(t || '').toLowerCase().replace(/r\$\s*/g, '');
+  var re = /(a\s*partir\s*(?:de|dos?)?\s*)?(?:de\s+)?(\d{1,2})\s*(?:(?:a|até|ate|à|-)\s*(\d{1,2}))?\s*(?:anos?)?\s*(?:[=:]\s*|\s+)(\d{1,3}(?:[.,]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?!\d)\s*(%)?/g, m;
+  while ((m = re.exec(txt))) {
+    var de = +m[2], ate = m[3] != null ? +m[3] : (m[1] ? 17 : de);
     if (ate < de) { var x = de; de = ate; ate = x; }
-    if (m[4]) out.push({ de: de, ate: ate, percentual: Math.min(100, numero_(m[3])) });
-    else out.push({ de: de, ate: ate, valor: numero_(m[3]) });
-  });
+    if (de > 17) continue;
+    if (m[5]) { out.push({ de: de, ate: ate, percentual: Math.min(100, numero_(m[4])) }); continue; }
+    var val = valorBr_(m[4]);
+    if (valorAdulto && val >= valorAdulto) continue;              // "9 anos = 899,99" (= adulto): nada a fazer
+    out.push({ de: de, ate: ate, valor: val });
+  }
   return out;
+}
+// como o site entendeu as regras de criança de uma viagem (aparece num aviso ao editar a Agenda)
+function resumoCriancas_(gratis, valores, valorAdulto) {
+  var f = faixasCrianca_(valores, valorAdulto), partes = [];
+  var g = gratis === '' || gratis == null ? (f.length ? null : 4) : +gratis;
+  if (g != null) partes.push(g === 0 ? 'bebê (menos de 1 ano) não paga' : 'até ' + g + (g === 1 ? ' ano' : ' anos') + ' não paga');
+  f.forEach(function (x) {
+    partes.push((x.de === x.ate ? x.de + ' anos' : x.de + ' a ' + x.ate + ' anos') + ': ' + (x.percentual != null ? x.percentual + '% de desconto' : 'R$ ' + x.valor.toFixed(2).replace('.', ',')));
+  });
+  partes.push('demais: valor normal' + (valorAdulto ? ' (R$ ' + Number(valorAdulto).toFixed(2).replace('.', ',') + ')' : ''));
+  var naoEntendi = String(valores || '').trim() && !f.length && !/normal|integral/i.test(valores);
+  return (naoEntendi ? '⚠ Não entendi os "valores de criança" (' + valores + '). Escreva assim: 5 a 8 = 199,99; 9 a 11 = 50%.  Agora está: ' : '') + partes.join(' · ');
 }
 
 // o que vai para o site (sem dados pessoais)
 function viagemParaSite_(v) {
   var o = { id: v.id, data: v.data, dia: v.dia, destino: v.destino, categoria: v.categoria, valor: v.valor, obs: v.obs, selo: v.selo,
     mes: v.mes, cena: v.cena, vagas: v.vagas, local: v.local, embarques: v.embarques, fotos: v.fotos, descricao: v.descricao };
-  var faixas = faixasCrianca_(v.valoresCrianca);
+  var faixas = faixasCrianca_(v.valoresCrianca, v.valor);
   if (v.gratis != null || faixas.length || v.avisoCrianca) o.criancas = { isentaAte: v.gratis, faixas: faixas, aviso: v.avisoCrianca };
   return o;
 }
@@ -1615,6 +1638,13 @@ function aoEditarAgenda_(a, faixa) {
     if (m.mes && !r[m.mes - 1] && d) a.getRange(lin, m.mes).setValue(MES_NOME_[(+d[2] - 1) % 12]);
     SpreadsheetApp.getActive().toast('Viagem "' + destino + '" criada (id ' + id + '). Ela já aparece no site.', 'Bora Ali', 5);
   });
+  // mexeu nas regras de criança (ou no valor): mostra como o site entendeu
+  var colsCri = [m.gratis, m.valoresCrianca, m.valor].filter(Boolean);
+  if (colsCri.some(function (c) { return c >= faixa.getColumn() && c <= faixa.getLastColumn(); })) {
+    var lc = a.getRange(r0, 1, 1, nc).getValues()[0], dl = a.getRange(r0, 1, 1, nc).getDisplayValues()[0];
+    if (dl[m.destino - 1]) SpreadsheetApp.getActive().toast(resumoCriancas_(m.gratis ? lc[m.gratis - 1] : '', m.valoresCrianca ? dl[m.valoresCrianca - 1] : '', numero_(lc[m.valor - 1])),
+      'Crianças · ' + dl[m.destino - 1] + ' ' + dl[m.data - 1], 12);
+  }
   // escolheu/trocou a categoria: a linha vai para o grupo da categoria
   if (m.categoria && faixa.getColumn() <= m.categoria && faixa.getLastColumn() >= m.categoria) {
     var idEditado = a.getRange(r0, m.id).getDisplayValue(), destEditado = a.getRange(r0, m.destino).getDisplayValue();

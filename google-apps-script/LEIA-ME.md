@@ -74,7 +74,7 @@ Tudo o que aparece nos cards do site sai da aba **Agenda**. Mudou na planilha, o
 | `local` | Onde fica o passeio (ex.: `Ilhabela - SP`). Aparece no card e na reserva. |
 | `embarques` | Pontos de embarque **só desta viagem**, separados por `;` (ex.: `Salto · Rodoviária; Itu · Tenda`). Vazio = todos os pontos de sempre. |
 | `criança grátis até (idade)` | Até essa idade não paga (no colo). Vazio = regra geral (até 4 anos). |
-| `valores de criança` | Faixas com preço ou desconto, separadas por `;`. Ex.: `5 a 8 = 50%; 9 a 11 = 199,99`. Quem fica fora das faixas paga o valor normal. |
+| `valores de criança` | Faixas com preço ou desconto. Ex.: `5 a 8 = 199,99; 9 a 11 = 50%`. Também funciona escrito de outros jeitos: `De 5 a 8 anos 260,00`, `a partir de 9 anos = 150`, `5-8 = 1.100`. Quem fica fora das faixas paga o valor normal. **Ao editar, aparece um aviso no canto dizendo como o site entendeu** (se não entender, o aviso começa com ⚠). Atenção: o preço precisa estar **nesta coluna**; escrever só na descrição não muda o valor da reserva. |
 | `aviso de criança` | Texto extra na reserva (ex.: *Criança acima de 1 metro paga o ingresso*). |
 | `foto 1` … `foto 5` | Até 5 fotos. A `foto 1` vira a capa do card; clicando, o cliente vê todas em tela cheia. |
 | `descrição` | O que está incluso, horários, dicas. Aparece no card quando o cliente passa o mouse, junto das fotos e na reserva. Sem descrição, o site monta um resumo com a observação, os embarques e o local. |
