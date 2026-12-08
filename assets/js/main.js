@@ -235,7 +235,7 @@
         '<img class="foto-viagem" src="' + esc(fotos[0]) + '" data-cena="' + esc(v.cena) + '" alt="" loading="lazy" decoding="async"></button>' +
         '<span class="card-foto-n" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"></rect><circle cx="12" cy="13" r="3.5"></circle><path d="M8 6l1.5-2h5L16 6"></path></svg>' + fotos.length + '</span>'
       : (ART.SCENES[v.cena] || GENERIC_SCENE);
-    var local = v.local ? '<span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: #0A4D8C"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>' + esc(v.local) + '</span>' : '';
+    var local = v.local ? '<span class="card-local"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>' + esc(v.local) + '</span>' : '';
     return '<article class="card ' + cat.anim + '" style="border: 1px solid #E4EDF6; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; background: #FFFFFF">' +
       '<div class="card-topo' + (fotos.length ? ' tem-foto' : '') + '" style="position: relative; height: ' + (fotos.length ? 176 : 128) + 'px; background: #E2F1FC; overflow: hidden">' + topo +
       '<div style="position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none">' +
@@ -568,7 +568,13 @@
     $('bk-ok').checked = false; $('bk-news').checked = false;
     clearMessages();
     $('bk-trip-name').textContent = v.destino;
-    $('bk-trip-meta').textContent = [v.data, v.dia, v.obs, v.local].filter(Boolean).join(' · ');
+    $('bk-hero-quando').textContent = [v.data, v.dia].filter(Boolean).join(' · ');
+    $('bk-hero-local').textContent = v.local || '';
+    $('bk-hero-local').hidden = !v.local;
+    $('bk-i-quando').textContent = [v.data, v.dia].filter(Boolean).join(' · ');
+    $('bk-i-onde').textContent = v.local || v.destino;
+    $('bk-i-saida').textContent = cidadesDeEmbarque(v) || 'Combinar no WhatsApp';
+    $('bk-i-obs').textContent = v.obs || '';
     $('bk-desc').textContent = resumoViagem(v); $('bk-desc').hidden = false;
     montaHero(v);
     $('bk-fotos').hidden = !(v.fotos && v.fotos.length);
