@@ -468,3 +468,8 @@ html,body{overflow-x:clip}
 .card-desc span{-webkit-line-clamp:5;text-shadow:0 1px 2px rgba(0,0,0,.25)}
 .card-topo:not(.tem-foto) .card-desc{padding:10px 14px;gap:6px;font-size:13.5px;line-height:1.35}
 .card-topo:not(.tem-foto) .card-desc span{-webkit-line-clamp:3}
+/* card com foto: o resumo ocupa só a parte de baixo, as fotos continuam passando em cima */
+.card-topo.tem-foto .card-desc{inset:auto 0 0 0;justify-content:flex-end;padding:30px 14px 12px;gap:6px;font-size:13.5px;line-height:1.35;
+  background:linear-gradient(180deg,rgba(6,40,77,0) 0,rgba(6,40,77,.88) 26px,rgba(6,40,77,.96) 100%)}
+.card-topo.tem-foto .card-desc span{-webkit-line-clamp:3}
+.card-topo.tem-foto .card-pontos{top:auto;bottom:auto;top:50px}
