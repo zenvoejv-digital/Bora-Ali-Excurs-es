@@ -84,7 +84,8 @@ Tudo o que aparece nos cards do site sai da aba **Agenda**. Mudou na planilha, o
 - **Pelo celular:** na galeria, escolha as fotos › **Compartilhar › Drive** › escolha a pasta do destino. **Pelo computador:** arraste as fotos para a pasta.
 - Até 5 fotos por destino. A foto com **"capa"** no nome (ex.: `capa.jpg`) vira a capa do card; as outras seguem a ordem do nome. Para tirar uma foto do site, apague-a da pasta.
 - As fotos entram no site sozinhas a cada 30 minutos (menu **Agenda do site › Pastas de fotos: atualizar sozinho**, ligado uma vez). Para ver na hora: **Pastas de fotos: criar e atualizar agora**.
-- Destino novo na Agenda? A pasta dele aparece sozinha. Na pasta principal há o arquivo **"LEIA - como colocar as fotos"** com este passo a passo.
+- Na Agenda, a coluna **pasta de fotos** tem o link **Abrir pasta de fotos** em cada viagem: clique e coloque as fotos direto na pasta certa.
+- Destino novo na Agenda? A pasta dele (e o link) aparece sozinha. Na pasta principal há o arquivo **"LEIA - como colocar as fotos"** com este passo a passo.
 - Se a pasta do destino tiver fotos, ela manda nas colunas *foto 1* a *foto 5*. Se a pasta estiver vazia, valem os links colados à mão.
 - Outra pessoa vai colocar fotos com a conta dela? **Pastas de fotos: liberar para alguém (e-mail)**.
 

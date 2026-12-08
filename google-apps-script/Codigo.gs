@@ -60,6 +60,7 @@ var AGENDA_EXTRAS = [
   { k: 'avisoCrianca', h: 'aviso de criança', nota: 'Texto extra mostrado na reserva. Ex.: Criança acima de 1 metro paga o ingresso do parque.' },
   { k: 'foto1', h: 'foto 1', nota: 'Até 5 fotos por viagem. Use o menu Bora Ali › Agenda do site › Enviar fotos de uma viagem, ou cole aqui o link da foto (Google Drive compartilhado como "Qualquer pessoa com o link" ou link direto da imagem). A foto 1 vira a capa do card.' },
   { k: 'foto2', h: 'foto 2' }, { k: 'foto3', h: 'foto 3' }, { k: 'foto4', h: 'foto 4' }, { k: 'foto5', h: 'foto 5' },
+  { k: 'pastaFotos', h: 'pasta de fotos', nota: 'Preenchido sozinho: link da pasta do Drive com as fotos deste destino. Clique, coloque as fotos lá e elas entram no site sozinhas (em até 30 minutos). Não digite aqui.' },
   { k: 'descricao', h: 'descrição', nota: 'O que está incluso, horário aproximado, dicas. Aparece nas fotos e na reserva. Opcional.' },
   { k: 'inclusos', h: 'contrato: serviços inclusos', nota: 'Vai para o contrato do cliente. Ex.: Transporte ida e volta; ingresso do parque; seguro viagem.\nVazio = "' + 'Transporte rodoviário de ida e volta."' },
   { k: 'naoInclusos', h: 'contrato: não inclusos', nota: 'Vai para o contrato do cliente. Ex.: Alimentação; passeios opcionais.\nVazio = texto padrão (alimentação, ingressos e despesas pessoais).' },
@@ -1360,7 +1361,7 @@ function prepararAbaAgenda_(a) {
   a.getRange(1, 1, 1, ultima).setFontWeight('bold').setBackground('#F47B20').setFontColor('#06284D').setWrap(true).setVerticalAlignment('middle');
   // grupos de colunas com cores diferentes, para achar tudo mais rápido
   [[['valor', 'vagas'], '#1E8E5A'], [['local', 'embarques'], '#0F7C8C'], [['gratis', 'valoresCrianca', 'avisoCrianca'], '#BE185D'],
-   [['foto1', 'foto2', 'foto3', 'foto4', 'foto5', 'descricao'], '#5B3FA0'], [['inclusos', 'naoInclusos', 'grupoMinimo', 'quitacao'], '#06284D']].forEach(function (g) {
+   [['foto1', 'foto2', 'foto3', 'foto4', 'foto5', 'pastaFotos', 'descricao'], '#5B3FA0'], [['inclusos', 'naoInclusos', 'grupoMinimo', 'quitacao'], '#06284D']].forEach(function (g) {
     g[0].forEach(function (k) { if (m[k]) a.getRange(1, m[k]).setBackground(g[1]).setFontColor('#FFFFFF'); });
   });
   a.setRowHeight(1, 42);
@@ -1423,6 +1424,7 @@ function prepararAbaAgenda_(a) {
   a.setConditionalFormatRules(regras);
   a.setColumnWidths(1, ultima, 130);
   for (var f = 1; f <= 5; f++) a.setColumnWidth(m['foto' + f], 180);
+  if (m.pastaFotos) a.setColumnWidth(m.pastaFotos, 160);
   a.setColumnWidth(m.descricao, 260);
 }
 function arrumarAbaAgenda() {
@@ -1937,7 +1939,8 @@ function sincronizarFotosPastas(soId) {
   var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA);
   if (!a || a.getLastRow() < 2) return 0;
   var m = mapaAgenda_(a);
-  if (!m.foto1) { try { prepararAbaAgenda_(a); } catch (e) { /* segue */ } m = mapaAgenda_(a); if (!m.foto1) return 0; }   // as colunas de foto foram apagadas: recria
+  if (!m.foto1 || !m.pastaFotos) { try { prepararAbaAgenda_(a); } catch (e) { /* segue */ } m = mapaAgenda_(a); if (!m.foto1) return 0; }   // colunas de foto apagadas (ou a do link da pasta ainda não existe): recria
+  var linksPasta = m.pastaFotos && a.getLastRow() > 1 ? a.getRange(2, m.pastaFotos, a.getLastRow() - 1, 1).getRichTextValues() : [];
   var cols = [1, 2, 3, 4, 5].map(function (k) { return m['foto' + k]; });
   var tudo = a.getRange(1, 1, a.getLastRow(), a.getLastColumn()).getDisplayValues();
   var raiz = pastaRaizFotos_(), mapa = pastasDasViagens_(raiz), props = PropertiesService.getScriptProperties(), mudou = 0, porDestino = {};
@@ -1949,8 +1952,14 @@ function sincronizarFotosPastas(soId) {
     else if (v.ativo === 'não' || v.ativo === 'nao') return;
     var k = chaveDestino_(v.destino);
     if (!k) return;
+    var pasta = pastaDaViagem_(raiz, mapa, v);
+    // link "Abrir pasta de fotos" na linha da viagem
+    if (pasta && m.pastaFotos) {
+      var rt = linksPasta[v.linha - 2] && linksPasta[v.linha - 2][0], urlP = pasta.getUrl();
+      if (!rt || rt.getLinkUrl() !== urlP || rt.getText() !== 'Abrir pasta de fotos')
+        a.getRange(v.linha, m.pastaFotos).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir pasta de fotos').setLinkUrl(urlP).build());
+    }
     if (!porDestino[k]) {
-      var pasta = pastaDaViagem_(raiz, mapa, v);
       porDestino[k] = fotosDaPasta_(pasta).map(function (x) {
         try { if (x.getSharingAccess() !== DriveApp.Access.ANYONE_WITH_LINK) x.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { /* segue */ }
         return 'https://drive.google.com/file/d/' + x.getId() + '/view';
