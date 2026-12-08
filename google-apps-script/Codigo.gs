@@ -2648,8 +2648,24 @@ function organizarAgendaPorCategoria_(a, alvo) {
       a.setRowHeight(lin, 30);
     }
     limparCacheAgenda_();
+    try { ajustarAlturasAgenda_(a); } catch (e) { /* segue */ }
     return linhaAlvo;
   } finally { lock.releaseLock(); }
+}
+
+// linhas da Agenda sempre com a mesma altura: texto longo (descrição, embarques...) fica numa linha só
+// dentro da célula (o texto inteiro aparece ao clicar). As faixas de categoria ficam um pouco mais altas.
+var ALTURA_LINHA_AGENDA_ = 24;
+function ajustarAlturasAgenda_(a) {
+  var m = mapaAgenda_(a), max = a.getMaxRows(), nc = a.getMaxColumns();
+  if (max < 2) return;
+  a.getRange(2, 1, max - 1, nc).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP).setVerticalAlignment('middle');
+  a.setRowHeightsForced(2, max - 1, ALTURA_LINHA_AGENDA_);
+  if (m.id && m.data && a.getLastRow() >= 2) {
+    var ids = a.getRange(2, m.id, a.getLastRow() - 1, 1).getDisplayValues(), dts = a.getRange(2, m.data, a.getLastRow() - 1, 1).getDisplayValues();
+    ids.forEach(function (r, i) { if (!r[0] && String(dts[i][0]).indexOf(MARCA_FAIXA_) === 0) { a.setRowHeightsForced(i + 2, 1, 32); a.getRange(i + 2, m.data).setWrapStrategy(SpreadsheetApp.WrapStrategy.OVERFLOW); } });
+  }
+  a.setRowHeightsForced(1, 1, 42);
 }
 
 // texto do prazo de quitação no contrato
