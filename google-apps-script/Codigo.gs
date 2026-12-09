@@ -42,9 +42,10 @@ var CAB_RESERVAS = ['Recebido em', 'Código', 'Status', 'ID viagem', 'Destino', 
   'Contrato', 'Contrato assinado em', 'Contrato (PDF)', 'Comprovante do sinal', 'Pix conferido', 'Quitar até'];
 var COL_NIVER = 43;
 var COL_CONTRATO = 44, COL_CT_EM = 45, COL_CT_PDF = 46, COL_COMPROV = 47, COL_CONFERIDO = 48, COL_QUITAR = 49;
-// QUITAÇÃO: o cliente tem estes dias, depois do sinal, para pagar o restante. Passou sem quitar, a reserva é cancelada sozinha e a vaga volta para o site.
-// (se a viagem for antes disso, o prazo é o dia da viagem)
-var DIAS_PARA_QUITAR = 10;
+// QUITAÇÃO: o restante deve ser pago até estes dias ANTES da viagem. Passou sem quitar, a reserva é cancelada sozinha e a vaga volta para o site.
+// (quem reserva já dentro desse prazo tem 2 dias para quitar, sem passar da véspera da viagem)
+var DIAS_ANTES_QUITAR = 10;
+var DIAS_QUITAR_RESERVA_EM_CIMA = 2;
 var COL_PRAZO = 39, COL_LINKPAG = 40, COL_PAGOEM = 41, COL_CONFIRMA = 42;
 var SEM_VAGA = ['Cancelada', 'Prazo vencido'];   // status que não ocupam lugar no ônibus
 // colunas (1 = A) usadas pelas autorizações
@@ -68,7 +69,7 @@ var AGENDA_EXTRAS = [
   { k: 'inclusos', h: 'contrato: serviços inclusos', nota: 'Vai para o contrato do cliente. Ex.: Transporte ida e volta; ingresso do parque; seguro viagem.\nVazio = "' + 'Transporte rodoviário de ida e volta."' },
   { k: 'naoInclusos', h: 'contrato: não inclusos', nota: 'Vai para o contrato do cliente. Ex.: Alimentação; passeios opcionais.\nVazio = texto padrão (alimentação, ingressos e despesas pessoais).' },
   { k: 'grupoMinimo', h: 'contrato: grupo mínimo', nota: 'Quantos passageiros a viagem precisa para sair (cláusula 5 do contrato). Ex.: 30.\nVazio = usa GRUPO_MINIMO_PADRAO do código.' },
-  { k: 'quitacao', h: 'contrato: prazo de quitação', nota: 'Não precisa preencher: o prazo de quitação agora é automático (DIAS_PARA_QUITAR dias depois do sinal, ou o dia da viagem). Ele aparece na coluna "Quitar até" da aba Reservas e no contrato.' },
+  { k: 'quitacao', h: 'contrato: prazo de quitação', nota: 'Não precisa preencher: o prazo de quitação agora é automático (DIAS_ANTES_QUITAR dias antes da viagem). Ele aparece na coluna "Quitar até" da aba Reservas e no contrato.' },
   { k: 'reservadas', h: 'reservadas', calc: true, nota: 'Calculado sozinho: passageiros desta viagem na aba Reservas (sem Cancelada e Prazo vencido). Não digite aqui.' },
   { k: 'restantes', h: 'restantes', calc: true, nota: 'Calculado sozinho: vagas - reservadas. Não digite aqui.' }
 ];
@@ -1068,11 +1069,11 @@ function conferirPagamentos(silencioso) {
   });
   // QUITAÇÃO: só pagou o sinal e passou do prazo de quitação → cancela e libera a vaga
   res.cancelados = [];
-  try { garantirColunasReservas_(); res.cancelados = cancelarNaoQuitadas_(sh, agora); } catch (e) { /* tenta de novo na próxima conferência */ }
+  try { garantirColunasReservas_(); migrarPrazosQuitacao_(sh); res.cancelados = cancelarNaoQuitadas_(sh, agora); } catch (e) { /* tenta de novo na próxima conferência */ }
   if (res.vencidos.length || res.pagos.length || res.cancelados.length) limparCacheAgenda_();
   return res;
 }
-// prazo para quitar: DIAS_PARA_QUITAR dias depois do sinal (fim do dia), sem passar do dia da viagem
+// prazo para quitar: DIAS_ANTES_QUITAR dias antes da viagem (fim do dia)
 function inicioViagem_(data) {
   if (data instanceof Date) data = Utilities.formatDate(data, 'America/Sao_Paulo', 'dd/MM');
   var t = String(data || ''), mm = t.match(/\d{1,2}\/\d{1,2}/g);
@@ -1085,10 +1086,28 @@ function inicioViagem_(data) {
   return d;
 }
 function prazoQuitacao_(base, dataViagem) {
-  var lim = new Date(base.getTime() + DIAS_PARA_QUITAR * 86400000); lim.setHours(23, 59, 0, 0);
   var ini = inicioViagem_(dataViagem);
-  if (ini && ini < lim) lim = ini;               // a viagem é antes: quita até o dia da viagem
-  return lim > base ? lim : null;                // sinal pago em cima da hora: sem cancelamento automático
+  if (!ini) return null;
+  var lim = new Date(ini.getTime() - DIAS_ANTES_QUITAR * 86400000); lim.setHours(23, 59, 0, 0);
+  if (lim <= base) {
+    // reservou já dentro do prazo: tem alguns dias para quitar, sem passar da véspera da viagem
+    lim = new Date(base.getTime() + DIAS_QUITAR_RESERVA_EM_CIMA * 86400000); lim.setHours(23, 59, 0, 0);
+    var vespera = new Date(ini.getTime() - 86400000); vespera.setHours(23, 59, 0, 0);
+    if (lim > vespera) lim = vespera;
+  }
+  return lim - base >= 86400000 ? lim : null;   // menos de 1 dia (sinal pago na véspera): sem cancelamento automático
+}
+// a regra mudou de "10 dias depois do sinal" para "10 dias antes da viagem": recalcula uma vez as reservas com sinal pago
+function migrarPrazosQuitacao_(sh) {
+  var pr = PropertiesService.getScriptProperties();
+  if (pr.getProperty('QUITACAO_REGRA') === 'antes-da-viagem') return;
+  var dados = sh.getRange(2, 1, Math.max(sh.getLastRow() - 1, 1), CAB_RESERVAS.length).getValues();
+  dados.forEach(function (l, i) {
+    if (!/^Contratante/.test(l[6]) || l[2] !== 'Sinal pago') return;
+    var lim = prazoQuitacao_(new Date(), l[5]);
+    sh.getRange(i + 2, COL_QUITAR).setValue(lim || 'no embarque').setNumberFormat('dd/mm/yyyy');
+  });
+  pr.setProperty('QUITACAO_REGRA', 'antes-da-viagem');
 }
 function cancelarNaoQuitadas_(sh, agora) {
   var dados = sh.getRange(2, 1, sh.getLastRow() - 1, CAB_RESERVAS.length).getValues(), out = [];
@@ -2217,7 +2236,7 @@ function garantirColunasReservas_() {
   cab.setValues([CAB_RESERVAS.slice(COL_CONTRATO - 1)]).setFontWeight('bold').setFontColor('#FFFFFF').setWrap(true);
   sh.getRange(1, COL_CONTRATO, 1, 3).setBackground('#06284D');
   sh.getRange(1, COL_COMPROV, 1, 2).setBackground('#7A3608');
-  sh.getRange(1, COL_QUITAR).setBackground('#8A1C1C').setNote('Prazo para o cliente quitar o restante (' + DIAS_PARA_QUITAR + ' dias depois do sinal, ou o dia da viagem se for antes). Passou sem a reserva estar "Pago", ela é cancelada sozinha e a vaga volta para o site. Para dar mais prazo a um cliente, mude a data aqui.');
+  sh.getRange(1, COL_QUITAR).setBackground('#8A1C1C').setNote('Prazo para o cliente quitar o restante: ' + DIAS_ANTES_QUITAR + ' dias antes da viagem (quem reserva depois disso tem ' + DIAS_QUITAR_RESERVA_EM_CIMA + ' dias). Passou sem a reserva estar "Pago", ela é cancelada sozinha e a vaga volta para o site. Para dar mais prazo a um cliente, mude a data aqui.');
   sh.getRange(1, COL_CONTRATO).setNote('Contrato digital: o link vai junto com a confirmação no WhatsApp. Muda para "Assinado ✓" quando o cliente assina pelo site.');
   sh.getRange(1, COL_COMPROV).setNote('Comprovante do Pix que o cliente anexou no site. Ao anexar, a reserva vira "Sinal pago" sozinha. Fica amarelo até alguém conferir no app do Bradesco e marcar "Pix conferido".');
   sh.getRange(1, COL_CONFERIDO).setNote('Marque depois de ver no app do Bradesco que o Pix entrou. Se o Pix não entrou, mude o Status para "Cancelada".');
@@ -2702,6 +2721,6 @@ function ajustarAlturasAgenda_(a) {
 function textoQuitacao_(lim, pagoEm, dataViagem) {
   if (!(lim instanceof Date)) lim = prazoQuitacao_(pagoEm instanceof Date ? pagoEm : new Date(), dataViagem);
   if (!(lim instanceof Date)) return 'Até o dia do embarque.';
-  return 'Até ' + Utilities.formatDate(lim, 'America/Sao_Paulo', 'dd/MM/yyyy') + ' (' + DIAS_PARA_QUITAR + ' dias após o pagamento do sinal, ou o dia da viagem, o que vier antes). ' +
+  return 'Até ' + Utilities.formatDate(lim, 'America/Sao_Paulo', 'dd/MM/yyyy') + ' (' + DIAS_ANTES_QUITAR + ' dias antes da viagem). ' +
     'Se o restante não for pago até essa data, a reserva é cancelada automaticamente e a vaga é liberada.';
 }

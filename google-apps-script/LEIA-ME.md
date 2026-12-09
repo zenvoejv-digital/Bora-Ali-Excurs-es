@@ -156,14 +156,13 @@ Mudar o status na linha do **contratante** vale para a reserva inteira (por exem
 
 ## Prazo para quitar (cancelamento automático)
 
-Depois que o sinal é pago, o cliente tem **10 dias para quitar o restante** (se a viagem for antes disso, o prazo é o dia da viagem). O prazo aparece na coluna **"Quitar até"** da aba Reservas e no contrato do cliente.
+O restante da viagem deve ser pago até **10 dias antes da viagem** (ex.: viagem em 07/02 → quitar até 28/01). Quem reserva já dentro desses 10 dias tem **2 dias** para quitar, sem passar da véspera da viagem. O prazo aparece na coluna **"Quitar até"** da aba Reservas e no contrato do cliente.
 
 - Quando o cliente quitar, mude o Status para **Pago**: aí não há cancelamento.
 - Se passar do prazo e a reserva ainda estiver em **Sinal pago**, a planilha **cancela sozinha** (Status = Cancelada) e a vaga volta para o site. A conferência roda a cada 10 minutos.
 - Na reserva cancelada aparece, na coluna **"Confirmação ao cliente"**, o link **"Avisar o cliente do cancelamento"** (WhatsApp com a mensagem pronta), e a aba Buscar mostra o aviso.
 - Para dar **mais prazo** a um cliente, é só mudar a data na coluna "Quitar até".
-- Para mudar os 10 dias para outro número, altere `DIAS_PARA_QUITAR` no começo do código.
-- Reservas que já estavam com sinal pago antes desta regra ganharam 10 dias contando do dia em que a regra entrou.
+- Para mudar os 10 dias, altere `DIAS_ANTES_QUITAR` no começo do código (e `DIAS_QUITAR_RESERVA_EM_CIMA` para quem reserva em cima da hora).
 
 ## Agenda separada por categoria
 
