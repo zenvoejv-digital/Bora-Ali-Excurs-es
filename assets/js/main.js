@@ -1222,7 +1222,8 @@
       } else if (sit === 'cancelada') {
         acoes += '<button type="button" class="car-btn leve" data-car-tirar="' + i + '">Tirar da lista</button>';
       } else {
-        if (r.ct) acoes += '<a class="car-btn principal" href="' + esc(r.ct) + '" target="_blank" rel="noopener">Assinar o contrato</a>';
+        var ct = r.ct || (r.k ? '/contrato?c=' + encodeURIComponent(r.codigo) + '&k=' + encodeURIComponent(r.k) : '');
+        if (ct) acoes += '<a class="car-btn principal" href="' + esc(ct) + '" target="_blank" rel="noopener">Abrir e assinar o contrato</a>';
         acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! Tenho a reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + '). Gostaria de falar sobre ela.')) + '" target="_blank" rel="noopener">Falar sobre a reserva</a>';
       }
       var aviso = sit === 'aguardando'
@@ -1241,7 +1242,7 @@
   function conferirCarrinho() {
     lerCarrinho().forEach(function (r) {
       var sit = situacao(r);
-      if (sit === 'aguardando' || sit === 'sinal') consultaStatus({ codigo: r.codigo }, function (d) {
+      if (sit === 'aguardando' || sit === 'sinal' || sit === 'vencido') consultaStatus({ codigo: r.codigo }, function (d) {
         mudaNoCarrinho(r.codigo, { status: d.status, link: d.link, prazo: d.prazo && !isNaN(d.prazo) ? d.prazo.toISOString() : '' });
       });
     });
