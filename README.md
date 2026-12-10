@@ -6,7 +6,7 @@ Recursos da reserva:
 - cadastro do contratante (com CEP que preenche o endereço sozinho e conferência de CPF), acompanhantes opcionais, contato de emergência e necessidades especiais;
 - código de reserva (ex.: `BA-K3F9Q2`) na mensagem e na planilha;
 - tela final com **Pix copia e cola** do sinal de 50%, já com o valor;
-- rodízio das reservas entre os dois WhatsApps da agência;
+- cada cliente fica com um gestor só: o primeiro contato sorteia um dos dois WhatsApps e o site guarda; dúvidas, reserva, comprovante, lista de espera e contrato vão sempre para o mesmo número (na reserva o cliente também pode dizer com quem já está falando);
 - **opcional:** planilha Google que recebe as reservas, conta as vagas ("Restam X vagas", "Esgotado" e lista de espera), deixa editar a agenda e gera a lista de embarque.
 
 Feito só com HTML, CSS e JavaScript, sem build e sem dependências. Pronto para a Vercel.

@@ -10,7 +10,8 @@
   var chave = (q.get('k') || '').trim();
   var DEMO = q.get('demo') === '1' || (!codigo && !chave);
   var $ = function (id) { return document.getElementById(id); };
-  var WA = 'https://wa.me/5511974882023';
+  // o mesmo gestor que atendeu a reserva (vem da planilha); sem isso, o que o cliente já usou no site
+  var WA = 'https://wa.me/' + (function () { try { var n = localStorage.getItem('boraAtendente'); if (/^55\d{10,11}$/.test(n || '')) return n; } catch (e) {} return '5511974882023'; })();
   var dados = null, rabiscou = false;
 
   function mostra(id) { ['carregando', 'erro', 'contrato'].forEach(function (x) { $(x).hidden = x !== id; }); }
@@ -35,6 +36,7 @@
   carregar().then(function (d) {
     if (!d || !d.ok) { erro(MOTIVOS[d && d.motivo] || MOTIVOS.link); return; }
     dados = d; codigo = d.codigo;
+    if (/^55\d{10,11}$/.test(String(dados.atendente || ''))) WA = 'https://wa.me/' + dados.atendente;
     $('folha').innerHTML = d.html;   // texto montado pela planilha, com os dados já escapados
     $('primeiro').textContent = String(d.nome || '').split(' ')[0];
     document.title = 'Contrato ' + d.codigo + ' | Bora Ali Excursões';

@@ -2288,7 +2288,7 @@ function dadosContrato_(codigo) {
     : forma + (parc && parc !== '1' ? ' (' + parc + 'x)' : '') + ' · sinal de ' + brl_(sinal) + ' pago' + pagoEm + ' + restante de ' + brl_(total - sinal);
   var emCt = cv[COL_CT_EM - 1];
   return {
-    linha: linha, codigo: codigo, status: c[2],
+    linha: linha, codigo: codigo, status: c[2], atendente: String(cv[24] || '').replace(/\D/g, ''),
     nome: resp ? c[29] : c[7], cpf: resp ? c[31] : c[9], telefone: resp ? (c[33] || c[12]) : c[12],
     menor: resp ? c[7] : '',
     destino: c[4] + (v.local && v.local.toLowerCase() !== String(c[4]).toLowerCase() ? ' (' + v.local + ')' : ''),
@@ -2344,7 +2344,7 @@ function contratoParaSite_(codigo, k) {
   var d = dadosContrato_(codigo);
   if (!d) return { ok: false, motivo: 'reserva' };
   if (d.status !== 'Sinal pago' && d.status !== 'Pago') return { ok: false, motivo: 'pagamento' };
-  return { ok: true, codigo: codigo, nome: d.nome, html: contratoHtml_(d),
+  return { ok: true, codigo: codigo, nome: d.nome, html: contratoHtml_(d), atendente: d.atendente,
     assinado: d.assinadoEm ? Utilities.formatDate(d.assinadoEm, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm") : '' };
 }
 

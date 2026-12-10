@@ -17,8 +17,39 @@
   var VIAGENS = (window.BORA_VIAGENS || []).filter(function (v) { return !jaPassou(v); });
   var ART = window.BORA_ART || { ICONS: {}, BANDS: {}, SCENES: {} };
   var NUMEROS = (CONFIG.whatsappReservas && CONFIG.whatsappReservas.length) ? CONFIG.whatsappReservas : ['5511974882023'];
-  // intercala as reservas entre os números (sorteio a cada envio: na média, metade para cada um)
-  function waReserva() { return 'https://wa.me/' + NUMEROS[Math.floor(Math.random() * NUMEROS.length)] + '?text='; }
+  // ATENDENTE FIXO: o cliente fala sempre com o mesmo gestor. O primeiro botão de WhatsApp que ele toca sorteia
+  // um número (metade para cada um, na média) e o site guarda: dúvidas, reserva, comprovante e lista de espera vão
+  // para esse mesmo número. Na reserva o cliente também pode dizer com quem já está conversando.
+  var sorteado = NUMEROS[Math.floor(Math.random() * NUMEROS.length)];
+  function atendenteGuardado() {
+    try { var n = localStorage.getItem('boraAtendente'); if (n && NUMEROS.indexOf(n) >= 0) return n; } catch (e) {}
+    return '';
+  }
+  function atendente() { return atendenteGuardado() || sorteado; }
+  function fixaAtendente(n) {
+    if (!n || NUMEROS.indexOf(n) < 0) return;
+    try { localStorage.setItem('boraAtendente', n); } catch (e) {}
+    atualizaLinksDuvidas();
+  }
+  function telFmt(n) { var d = String(n).replace(/^55/, ''); return '(' + d.slice(0, 2) + ') ' + d.slice(2, d.length - 4) + '-' + d.slice(-4); }
+  function waReserva() { var n = atendente(); fixaAtendente(n); return 'https://wa.me/' + n + '?text='; }
+  // botões "Dúvidas" do site: vão para o atendente do cliente
+  function atualizaLinksDuvidas() {
+    var n = atendente();
+    Array.prototype.forEach.call(document.querySelectorAll('a[data-wa-duvidas]'), function (a) {
+      a.href = 'https://wa.me/' + n + '?text=' + encodeURIComponent('Olá! Vim pelo site da Bora Ali e tenho uma dúvida.');
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('a[href*="wa.me/message/"]'), function (a) {
+    a.setAttribute('data-wa-duvidas', '1');
+    a.addEventListener('click', function () { fixaAtendente(atendente()); });
+  });
+  // números do rodapé: quem toca num deles passa a falar com esse
+  Array.prototype.forEach.call(document.querySelectorAll('a[href^="https://wa.me/55"]'), function (a) {
+    var n = (/wa\.me\/(\d+)/.exec(a.getAttribute('href')) || [])[1];
+    if (NUMEROS.indexOf(n) >= 0) a.addEventListener('click', function () { fixaAtendente(n); });
+  });
+  atualizaLinksDuvidas();
   var MAX_PARCELAS = Math.max(1, Math.min(12, parseInt(CONFIG.maxParcelas, 10) || 10));
   var PIX = CONFIG.pix || {};
   var PLANILHA = (CONFIG.planilhaUrl || '').trim();
@@ -577,6 +608,11 @@
     $('bk-i-obs').textContent = v.obs || '';
     $('bk-desc').textContent = resumoViagem(v); $('bk-desc').hidden = false;
     montaHero(v);
+    if ($('bk-atendente')) {
+      $('bk-atendente').innerHTML = '<option value="">Ainda não falei com ninguém</option>' +
+        NUMEROS.map(function (n) { return '<option value="' + n + '">Sim, com o ' + telFmt(n) + '</option>'; }).join('');
+      $('bk-atendente').value = atendenteGuardado();
+    }
     $('bk-fotos').hidden = !(v.fotos && v.fotos.length);
     $('bk-fotos').textContent = v.fotos && v.fotos.length > 1 ? 'Ver as ' + v.fotos.length + ' fotos' : 'Ver a foto';
     $('bk-emb').innerHTML = opcoesEmbarque($('bk-emb').value);
@@ -855,7 +891,9 @@
     if (f.obs) lines.push('', '*Observações:* ' + f.obs);
     lines.push('', 'Aceita receber novidades: ' + (f.novidades ? 'Sim' : 'Não'));
 
-    var numero = NUMEROS[Math.floor(Math.random() * NUMEROS.length)];
+    var escolhido = $('bk-atendente') ? $('bk-atendente').value : '';
+    var numero = NUMEROS.indexOf(escolhido) >= 0 ? escolhido : atendente();
+    fixaAtendente(numero);
     var link = 'https://wa.me/' + numero + '?text=' + encodeURIComponent(lines.join('\n'));
     // envia para a planilha ANTES de abrir o WhatsApp: no celular, abrir o app pode pausar a página
     if (PLANILHA) {
@@ -931,7 +969,7 @@
     if (temPix) { $('bk-pix-code').value = pixCopiaECola(sinal, codigo); $('bk-pix-key').textContent = chavePixTexto(); }
     $('bk-copy').textContent = 'Copiar código Pix';
     $('bk-pix-demo').hidden = !DEMO;
-    $('bk-comprovante').href = 'https://wa.me/' + (numero || NUMEROS[0]) + '?text=' + encodeURIComponent('Olá! Paguei o sinal de ' + brl(sinal) + ' da reserva ' + codigo + ' (' + v.destino + ', ' + v.data + '). Segue o comprovante do Pix.');
+    $('bk-comprovante').href = 'https://wa.me/' + (numero || atendente()) + '?text=' + encodeURIComponent('Olá! Paguei o sinal de ' + brl(sinal) + ' da reserva ' + codigo + ' (' + v.destino + ', ' + v.data + '). Segue o comprovante do Pix.');
     zeraAnexo();
     $('bk-form').hidden = true; $('bk-done').hidden = false;
     booking.querySelector('[role="dialog"]').scrollTop = 0;
@@ -1161,7 +1199,7 @@
     $('cart-n').classList.toggle('pendente', abertas > 0);
     $('cart-btn').setAttribute('aria-label', 'Minhas reservas' + (l.length ? ': ' + l.length + (l.length === 1 ? ' reserva' : ' reservas') + (abertas ? ', ' + abertas + ' aguardando o sinal' : '') : ''));
   }
-  function waDe(r, texto) { return 'https://wa.me/' + (r.wa || NUMEROS[0]) + '?text=' + encodeURIComponent(texto); }
+  function waDe(r, texto) { return 'https://wa.me/' + (r.wa || atendente()) + '?text=' + encodeURIComponent(texto); }
   function pintaCarrinho() {
     var l = lerCarrinho(), temPix = !!String(PIX.chave || '').trim();
     if (!l.length) {
