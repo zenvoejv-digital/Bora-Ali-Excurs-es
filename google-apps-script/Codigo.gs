@@ -2493,7 +2493,7 @@ function receberComprovante_(x) {
 // ======================================================================
 // COMPROVANTES COLOCADOS PELO GESTOR NA PASTA DO DRIVE
 // Basta salvar o arquivo na pasta "Bora Ali - Comprovantes de Pix" com o CÓDIGO da reserva no nome
-// (ex.: "BA-LJQN5S.pdf") ou o nome do contratante (ex.: "Mayara Verdan Angelo.jpg").
+// (ex.: "BA-LJQN5S.pdf") ou o nome do contratante (ex.: "Mayara Verdan Angelo.jpg"; só "Mayara" serve se não houver outra Mayara).
 // A cada 10 minutos (e no menu Bora Ali › Contratos › Puxar comprovantes da pasta) a planilha:
 //  - renomeia o arquivo no padrão "Comprovante BA-XXXXXX - Nome - data";
 //  - põe "Abrir comprovante" na linha do contratante e dos acompanhantes;
@@ -2530,6 +2530,20 @@ function sincronizarComprovantesPasta_() {
       var alvo = normNome_(nomeArq.replace(/\.[a-z0-9]+$/i, '').replace(/comprovante|pix|sinal|contrato/ig, ' '));
       var achados = Object.keys(porNome).filter(function (n) { return n && (' ' + alvo + ' ').indexOf(' ' + n + ' ') >= 0; });
       if (achados.length === 1 && porNome[achados[0]].length === 1) codigo = porNome[achados[0]][0];
+      // só o primeiro nome (ex.: "ComprovanteSantander-Mayara.pdf"): vale se uma única reserva ativa tiver esse nome;
+      // com mais de uma, desempata pelo sobrenome
+      if (!codigo) {
+        var palavras = (' ' + normNome_(nomeArq.replace(/\.[a-z0-9]+$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2')) + ' ');
+        var cand = Object.keys(porCodigo).filter(function (cod) {
+          var x = porCodigo[cod].l; if (x[2] === 'Cancelada') return false;
+          var pr = normNome_(x[7]).split(' ')[0];
+          return pr.length >= 3 && palavras.indexOf(' ' + pr + ' ') >= 0;
+        });
+        if (cand.length > 1) cand = cand.filter(function (cod) {
+          return normNome_(porCodigo[cod].l[7]).split(' ').slice(1).some(function (w) { return w.length >= 3 && palavras.indexOf(' ' + w + ' ') >= 0; });
+        });
+        if (cand.length === 1) codigo = cand[0];
+      }
     }
     if (!codigo) { Logger.log('Comprovante sem reserva reconhecida: ' + nomeArq); continue; }
     var c = porCodigo[codigo];
