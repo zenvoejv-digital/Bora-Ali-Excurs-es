@@ -179,6 +179,8 @@ Na aba **Agenda**, as viagens ficam agrupadas por categoria, cada grupo com uma 
 - Dá para mexer nela: mude a **Situação** ou marque **Pix conferido** e a aba Reservas é atualizada junto. O resto vem da aba Reservas.
 - Atualiza sozinha a cada 10 minutos, quando chega comprovante, quando o cliente assina e quando o status muda. Menu: **Bora Ali › Contratos › Abrir a aba "Contratos e comprovantes"**.
 
+- Na aba **Reservas**, as colunas de contrato, comprovante, Pix conferido, quitação e "Pagar agora" ficam **escondidas** (o site continua gravando nelas). Para ver ou mudar à mão (ex.: dar mais prazo no "Quitar até"): selecione as colunas vizinhas, clique com o botão direito › **Reexibir colunas**.
+
 ## Pagar só o sinal ou o valor total
 
 - No site, o cliente escolhe **"Só o sinal (50%)"** ou **"Valor total"**. A escolha vai para a coluna **Pagar agora** da aba Reservas.

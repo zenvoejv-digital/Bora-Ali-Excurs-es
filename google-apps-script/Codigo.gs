@@ -210,6 +210,9 @@ function organizarColunasReservas_() {
   r.setFrozenRows(1);
   r.setFrozenColumns(Math.max(r.getFrozenColumns(), 3));
   r.setColumnWidth(COL_FAZER, 320);
+  // contrato, comprovante, Pix conferido, quitação e "pagar agora" ficam só na aba "Contratos e comprovantes"
+  // (as colunas continuam aqui, escondidas: é onde o site e a planilha guardam esses dados)
+  r.hideColumns(COL_CONTRATO, COL_PAGAR - COL_CONTRATO + 1);
   filtroReservas_(r);
 }
 function organizarColunasReservas() {
