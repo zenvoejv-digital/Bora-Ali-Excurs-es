@@ -201,9 +201,10 @@ function organizarColunasReservas_() {
   var r = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
   if (!r) return;
   garantirColunasReservas_();
-  try { r.getRange(1, 1, 1, r.getMaxColumns()).shiftColumnGroupDepth(-8); } catch (e) { /* sem grupos */ }
+  // um grupo por faixa (pela letra da coluna); faixa que já tem grupo fica como está
   GRUPOS_RESERVAS.forEach(function (g) {
-    r.getRange(1, g[0], 1, g[1] - g[0] + 1).shiftColumnGroupDepth(1);
+    if (r.getColumnGroupDepth(g[0]) > 0) return;
+    r.getRange(colLetra_(g[0]) + '1:' + colLetra_(g[1]) + '1').shiftColumnGroupDepth(1);
     try { r.getColumnGroup(g[0], 1).collapse(); } catch (e) { /* segue */ }
   });
   r.setFrozenRows(1);
