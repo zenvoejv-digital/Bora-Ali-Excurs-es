@@ -29,7 +29,6 @@ var COR_MENOR = '#ffe8d6';
 
 var ABA_RESERVAS = 'Reservas';
 var ABA_AGENDA = 'Agenda';
-var ABA_BUSCA = 'Buscar';
 var ABA_CLIENTES = 'Clientes';
 var ABA_GRUPOS = 'Grupos WhatsApp';
 var CAB_RESERVAS = ['Recebido em', 'Código', 'Status', 'ID viagem', 'Destino', 'Data', 'Tipo', 'Nome', 'RG', 'CPF',
@@ -39,9 +38,9 @@ var CAB_RESERVAS = ['Recebido em', 'Código', 'Status', 'ID viagem', 'Destino', 
   'Contratante é (menor)', 'Responsável (nome)', 'Responsável é', 'Responsável (CPF)', 'Responsável (RG)', 'Responsável (telefone)',
   'Link da autorização', 'Autorização entregue', 'Responsável (nascimento)', 'Responsável (e-mail)',
   'Prazo do sinal', 'Link de pagamento', 'Sinal pago em', 'Confirmação ao cliente', 'Aniversariante do mês',
-  'Contrato', 'Contrato assinado em', 'Contrato (PDF)', 'Comprovante do sinal', 'Pix conferido', 'Quitar até', 'Pagar agora'];
+  'Contrato', 'Contrato assinado em', 'Contrato (PDF)', 'Comprovante do sinal', 'Pix conferido', 'Quitar até', 'Pagar agora', 'O que fazer'];
 var COL_NIVER = 43;
-var COL_CONTRATO = 44, COL_CT_EM = 45, COL_CT_PDF = 46, COL_COMPROV = 47, COL_CONFERIDO = 48, COL_QUITAR = 49, COL_PAGAR = 50;
+var COL_CONTRATO = 44, COL_CT_EM = 45, COL_CT_PDF = 46, COL_COMPROV = 47, COL_CONFERIDO = 48, COL_QUITAR = 49, COL_PAGAR = 50, COL_FAZER = 51;
 // PAGAR AGORA: o cliente escolhe no site entre pagar só o sinal (50%) ou o valor total.
 // Quem escolheu "Valor total" e manda o comprovante já fica "Pago" (quitado).
 var PAGAR_SINAL = 'Sinal (50%)', PAGAR_TOTAL = 'Valor total (quitar já)';
@@ -103,8 +102,9 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Bora Ali')
     .addItem('Preparar planilha (1ª vez)', 'configurarPlanilha')
     .addSeparator()
-    .addItem('Buscar reserva (código, nome ou CPF)', 'buscarReserva')
-    .addItem('Ir para a aba de busca', 'abrirAbaBusca')
+    .addItem('Buscar reserva (código, nome, CPF ou telefone)', 'buscarReserva')
+    .addItem('Mostrar todas as reservas (limpar busca)', 'mostrarTodasReservas')
+    .addItem('Organizar a aba Reservas (esconder dados pessoais)', 'organizarColunasReservas')
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Painel dos gestores (restrito)')
       .addItem('Atualizar e abrir o painel', 'abrirPainelGestores')
@@ -169,66 +169,52 @@ function configurarPlanilha() {
       'Nova viagem: preencha data e destino numa linha vazia; o id é criado sozinho.');
   }
   prepararAbaAgenda_(a);
-  criarAbaBusca_();
   colorirPlanilha_();
-  var msg = 'Pronto! Abas "Buscar", "Reservas" e "Agenda" criadas. Agora publique como App da Web (veja o LEIA-ME).';
+  try { organizarColunasReservas_(); } catch (e) { /* segue */ }
+  var msg = 'Pronto! Abas "Reservas" e "Agenda" criadas. Agora publique como App da Web (veja o LEIA-ME).';
   try { SpreadsheetApp.getUi().alert(msg); } catch (e) { Logger.log(msg); } // pelo editor não há janela: a mensagem vai para o registro
 }
 
-// ---------- busca ----------
-// Aba "Buscar": digite o código (ex.: BA-K3F9Q2), parte do nome, CPF ou telefone na célula B2
-// e todas as linhas daquela reserva aparecem embaixo, atualizando sozinhas.
-function criarAbaBusca_() {
-  var ss = SpreadsheetApp.getActive();
-  var b = ss.getSheetByName(ABA_BUSCA);
-  if (b) { garantirFormulaBusca_(b); formatarBusca_(b); return b; }
-  b = ss.insertSheet(ABA_BUSCA, 0);
-  b.getRange('A1').setValue('Buscar reserva').setFontSize(16).setFontWeight('bold').setFontColor('#0A4D8C');
-  b.getRange('A2').setValue('Código, nome, CPF ou telefone:').setFontWeight('bold');
-  b.getRange('B2').setBackground('#FFF1E6').setBorder(true, true, true, true, false, false, '#F47B20', SpreadsheetApp.BorderStyle.SOLID_MEDIUM)
-    .setNote('Digite aqui. Ex.: BA-K3F9Q2, Maria, 529.982.247-25 ou 52998224725');
-  b.getRange('C2').setValue('← digite e aperte Enter').setFontColor('#55657A');
-  b.getRange(4, 1, 1, CAB_RESERVAS.length).setValues([CAB_RESERVAS]).setFontWeight('bold').setBackground('#0A4D8C').setFontColor('#FFFFFF');
-  garantirFormulaBusca_(b);
-  formatarBusca_(b);
-  b.setFrozenRows(4);
-  b.setColumnWidths(1, CAB_RESERVAS.length, 140);
-  b.setColumnWidth(1, 220);
-  return b;
+// ---------- busca na própria aba Reservas (filtro no cabeçalho) ----------
+function filtroReservas_(r) {
+  var f = r.getFilter();
+  if (!f) f = r.getRange(1, 1, r.getMaxRows(), CAB_RESERVAS.length).createFilter();
+  return f;
 }
-// formatos das colunas do resultado (datas e valores)
-function formatarBusca_(b) {
-  var n = Math.max(b.getMaxRows() - 4, 1);
-  b.getRange(5, 1, n, 1).setNumberFormat('dd/mm/yyyy hh:mm');
-  b.getRange(5, 6, n, 1).setNumberFormat('dd/mm');
-  b.getRange(5, 11, n, 1).setNumberFormat('dd/mm/yyyy');
-  [22, 23, 27].forEach(function (c) { b.getRange(5, c, n, 1).setNumberFormat('"R$ "#,##0.00'); });
-  [COL_PRAZO, COL_PAGOEM, COL_CT_EM].forEach(function (c) { b.getRange(5, c, n, 1).setNumberFormat('dd/mm/yyyy hh:mm'); });
+// mostra só as linhas destes códigos
+function filtrarReservas_(r, codigos) {
+  var f = filtroReservas_(r);
+  var todos = r.getRange(2, 2, Math.max(1, r.getLastRow() - 1), 1).getDisplayValues().map(function (x) { return x[0]; });
+  var esconder = todos.filter(function (c, i, a) { return codigos.indexOf(c) < 0 && a.indexOf(c) === i; });
+  if (esconder.indexOf('') < 0) esconder.push('');
+  f.setColumnFilterCriteria(2, SpreadsheetApp.newFilterCriteria().setHiddenValues(esconder).build());
 }
-// a fórmula que mostra o resultado fica em A5; se alguém apagar, ela volta sozinha
-function garantirFormulaBusca_(b) {
-  var atual = String(b.getRange('A5').getFormula() || ''), ultimaCol = colLetra_(CAB_RESERVAS.length);
-  // cabeçalho do resultado acompanha as colunas novas da aba Reservas
-  if (b.getMaxColumns() < CAB_RESERVAS.length) b.insertColumnsAfter(b.getMaxColumns(), CAB_RESERVAS.length - b.getMaxColumns());
-  if (b.getRange(4, CAB_RESERVAS.length).getValue() !== CAB_RESERVAS[CAB_RESERVAS.length - 1])
-    b.getRange(4, 1, 1, CAB_RESERVAS.length).setValues([CAB_RESERVAS]).setFontWeight('bold').setBackground('#0A4D8C').setFontColor('#FFFFFF');
-  if (atual.indexOf('FILTER(') >= 0 && atual.indexOf('A2:' + ultimaCol + ',') >= 0 && b.getRange('A5').getDisplayValue() !== '#ERROR!') return;
-  var col = ABA_RESERVAS + '!';
-  var txt = 'TRIM(B2)', dig = 'REGEXREPLACE(B2&"","\\D","")';
-  b.getRange('A5:A').clearContent();
-  b.getRange('A5').setFormula(fx_(
-    '=IF(' + txt + '="","",IFERROR(FILTER(' + col + 'A2:' + ultimaCol + ',' +
-    '(ISNUMBER(SEARCH(' + txt + ',' + col + 'B2:B&" "&' + col + 'H2:H&" "&' + col + 'J2:J&" "&' + col + 'M2:M)))+' +
-    '((LEN(' + dig + ')>=4)*ISNUMBER(SEARCH(' + dig + ',REGEXREPLACE(' + col + 'J2:J&" "&' + col + 'M2:M,"\\D",""))))),' +
-    '"Nada encontrado. Confira o código ou tente parte do nome."))'));
-  b.getRange('A5:A').setNumberFormat('dd/mm/yyyy hh:mm');
-  b.getRange('A5').setNote('Não apague: esta célula mostra o resultado da busca.');
+function mostrarTodasReservas() {
+  var r = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS), f = r && r.getFilter();
+  if (f) for (var c = 1; c <= CAB_RESERVAS.length; c++) { if (f.getColumnFilterCriteria(c)) f.removeColumnFilterCriteria(c); }
+  SpreadsheetApp.getActive().setActiveSheet(r);
+  SpreadsheetApp.getActive().toast('Mostrando todas as reservas.', 'Bora Ali', 4);
 }
-
-function abrirAbaBusca() {
-  var b = criarAbaBusca_();
-  SpreadsheetApp.getActive().setActiveSheet(b);
-  b.getRange('B2').activate();
+// junta os dados pessoais em grupos fechados (botão + no topo para abrir): ficam à vista nome, viagem, pagamento, comprovante e contrato
+var GRUPOS_RESERVAS = [[4, 4], [9, 12], [14, 15], [17, 21], [25, 26], [28, 40], [43, 43]];
+function organizarColunasReservas_() {
+  var r = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  if (!r) return;
+  garantirColunasReservas_();
+  try { r.getRange(1, 1, 1, r.getMaxColumns()).shiftColumnGroupDepth(-8); } catch (e) { /* sem grupos */ }
+  GRUPOS_RESERVAS.forEach(function (g) {
+    r.getRange(1, g[0], 1, g[1] - g[0] + 1).shiftColumnGroupDepth(1);
+    try { r.getColumnGroup(g[0], 1).collapse(); } catch (e) { /* segue */ }
+  });
+  r.setFrozenRows(1);
+  r.setFrozenColumns(Math.max(r.getFrozenColumns(), 3));
+  r.setColumnWidth(COL_FAZER, 320);
+  filtroReservas_(r);
+}
+function organizarColunasReservas() {
+  organizarColunasReservas_();
+  try { atualizarPainelContratos_(); } catch (e) { /* segue */ }
+  SpreadsheetApp.getActive().toast('Dados pessoais agrupados: clique no "+" acima das colunas para abrir. Cada coluna tem filtro/busca no cabeçalho.', 'Bora Ali', 8);
 }
 
 // Menu: pergunta o código (ou nome/CPF), mostra o resumo da reserva e seleciona as linhas na aba Reservas
@@ -268,7 +254,8 @@ function buscarReserva() {
   html += '<div style="color:#555">As linhas encontradas ficaram selecionadas na aba Reservas.</div></div>';
   var ss = SpreadsheetApp.getActive();
   ss.setActiveSheet(r);
-  r.getRangeList(achadas.map(function (a) { return 'A' + a.linha + ':AQ' + a.linha; })).activate();
+  filtrarReservas_(r, Object.keys(porCodigo));
+  html = html.replace('As linhas encontradas ficaram selecionadas na aba Reservas.', 'A aba Reservas está mostrando só esta(s) reserva(s). Para ver todas de novo: Bora Ali › Mostrar todas as reservas.');
   ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(520).setHeight(Math.min(560, 140 + achadas.length * 60)),
     achadas.length + ' linha(s) encontrada(s)');
 }
@@ -1150,9 +1137,8 @@ function cancelarNaoQuitadas_(sh, agora) {
     out.push(codigo);
   });
   if (out.length) {
-    var b = SpreadsheetApp.getActive().getSheetByName(ABA_BUSCA);
-    if (b) b.getRange('A3').setValue('✕ Cancelada(s) por falta de quitação: ' + out.join(', ') + '  →  avise o cliente pelo link na coluna "Confirmação ao cliente".');
     try { atualizarGrupos_(); } catch (e) {}
+    try { atualizarPainelContratos_(); } catch (e) {}
   }
   return out;
 }
@@ -1287,22 +1273,7 @@ function confirmarReserva_(sh, codigo, status) {
   }
   var url = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(texto);
   sh.getRange(linhaC, COL_CONFIRMA).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Enviar confirmação no WhatsApp').setLinkUrl(url).build());
-  try { mostrarNaBusca_(codigo, c, status); } catch (e) { /* a confirmação já foi feita */ }
-}
-
-// Sinal pago: a reserva aparece sozinha na aba Buscar, com um aviso verde em cima
-function mostrarNaBusca_(codigo, c, status) {
-  var b = criarAbaBusca_();
-  var hora = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM HH:mm');
-  b.getRange('B2').setValue(codigo);
-  b.getRange('A3').setValue('✓ ' + (status === 'Pago' ? 'Pagamento total' : 'Sinal pago') + ' às ' + hora + ': ' + codigo + ' · ' + c[7] + ' · ' + c[4] + ' (' + c[5] + ')' +
-    (SINAL_PELO_SITE_ ? '  →  comprovante anexado no site: confira o Pix no app do Bradesco e marque "Pix conferido".' : '  →  envie a confirmação pelo link na coluna "Confirmação ao cliente".'))
-    .setFontColor('#14532D').setBackground('#E4F6EA').setFontWeight('bold');
-  b.getRange('A3:F3').setBackground('#E4F6EA');
-  // guarda os últimos sinais pagos na nota da célula, para consulta rápida
-  var nota = String(b.getRange('A3').getNote() || '').split('\n').filter(String);
-  nota.unshift(hora + ' · ' + codigo + ' · ' + c[7] + ' · ' + c[4]);
-  b.getRange('A3').setNote('Últimos sinais pagos:\n' + nota.filter(function (x) { return x.indexOf('Últimos') !== 0; }).slice(0, 15).join('\n'));
+  try { SpreadsheetApp.getActive().toast('✓ ' + (status === 'Pago' ? 'Pagamento total' : 'Sinal pago') + ': ' + codigo + ' · ' + c[7] + ' · ' + c[4] + '. Veja o próximo passo na aba "Contratos e comprovantes".', 'Bora Ali', 8); } catch (e) { /* sem tela aberta */ }
 }
 
 // ======================================================================
@@ -1800,7 +1771,7 @@ var GRUPOS_RESERVAS = [
   [20, 23, '#5B3FA0', 'Pagamento'], [24, 26, '#55657A', 'Outros'], [27, 27, '#5B3FA0', 'Pagamento'],
   [28, 38, '#C2560C', 'Menor de idade'], [39, 42, '#14532D', 'Sinal e confirmação'], [43, 43, '#BE185D', 'Aniversário'], [44, 46, '#06284D', 'Contrato'], [47, 48, '#7A3608', 'Comprovante do sinal']
 ];
-var CORES_ABAS = { 'Buscar': '#1E8E5A', 'Reservas': '#0A4D8C', 'Agenda': '#F47B20', 'Clientes': '#5B3FA0', 'Aniversariantes': '#BE185D' };
+var CORES_ABAS = { 'Contratos e comprovantes': '#7A3608', 'Reservas': '#0A4D8C', 'Agenda': '#F47B20', 'Clientes': '#5B3FA0', 'Aniversariantes': '#BE185D' };
 
 function colorirPlanilha_() {
   var ss = SpreadsheetApp.getActive();
@@ -1828,8 +1799,6 @@ function colorirPlanilha_() {
       .setRanges([r.getRange(2, 8, n, 1)]).build());
     r.setConditionalFormatRules(regras);
   }
-  var b = ss.getSheetByName(ABA_BUSCA);
-  if (b) b.getRange(1, 1, 1, Math.max(1, b.getLastColumn())).setBackground('#1E8E5A').setFontColor('#FFFFFF').setFontWeight('bold');
   ss.getSheets().forEach(function (sh) {
     var nome = sh.getName(), cor = CORES_ABAS[nome];
     if (!cor && /^Embarque|^Lista|^Pós|^Pos/.test(nome)) cor = '#0F7C8C';
@@ -2256,6 +2225,7 @@ function garantirColunasReservas_() {
   sh.getRange(1, COL_CONTRATO).setNote('Contrato digital: o link vai junto com a confirmação no WhatsApp. Muda para "Assinado ✓" quando o cliente assina pelo site.');
   sh.getRange(1, COL_COMPROV).setNote('Comprovante do Pix que o cliente anexou no site. Ao anexar, a reserva vira "Sinal pago" sozinha. Fica amarelo até alguém conferir no app do Bradesco e marcar "Pix conferido".');
   sh.getRange(1, COL_CONFERIDO).setNote('Marque depois de ver no app do Bradesco que o Pix entrou. Se o Pix não entrou, mude o Status para "Cancelada".');
+  sh.getRange(1, COL_FAZER).setBackground('#7A3608').setNote('Próximo passo da reserva (o mesmo da aba "Contratos e comprovantes"). Atualiza sozinho.');
   sh.getRange(1, COL_PAGAR).setBackground('#0A4D8C').setNote('O que o cliente escolheu pagar agora no site: só o sinal (50%) ou o valor total. Quem escolheu o valor total fica "Pago" quando manda o comprovante.');
   sh.setColumnWidths(COL_CONTRATO, CAB_RESERVAS.length - COL_CONTRATO + 1, 150);
 }
@@ -2417,9 +2387,9 @@ function assinarContrato_(x) {
 function linkContratoSelecionado() {
   var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), sh = ss.getActiveSheet();
   var codigo = '';
-  if (sh.getName() === ABA_RESERVAS || sh.getName() === ABA_BUSCA) {
-    var lin = sh.getActiveRange().getRow(), colCod = 2;
-    if (lin >= (sh.getName() === ABA_BUSCA ? 5 : 2)) codigo = String(sh.getRange(lin, colCod).getValue() || '').trim();
+  if (sh.getName() === ABA_RESERVAS || sh.getName() === ABA_PAINEL) {
+    var lin = sh.getActiveRange().getRow(), colCod = sh.getName() === ABA_PAINEL ? 1 : 2;
+    if (lin >= (sh.getName() === ABA_PAINEL ? 3 : 2)) codigo = String(sh.getRange(lin, colCod).getValue() || '').trim();
   }
   if (!/^BA-[A-Z0-9]{4,8}$/.test(codigo)) {
     var r = ui.prompt('Contrato', 'Código da reserva (ex.: BA-K3F9Q2):', ui.ButtonSet.OK_CANCEL);
@@ -2869,10 +2839,16 @@ function textoQuitacao_(lim, pagoEm, dataViagem) {
 // Dá para mexer aqui mesmo: mudar a Situação e marcar "Pix conferido" (vai para a aba Reservas).
 // ======================================================================
 var ABA_PAINEL = 'Contratos e comprovantes';
-var CAB_PAINEL = ['Reserva', 'Cliente', 'WhatsApp', 'Viagem', 'Pessoas', 'Situação', 'Escolheu pagar', 'Total', 'Já pago', 'Falta pagar',
-  'Quitar até', 'Comprovante', 'Pix conferido', 'Contrato', 'Assinado em', 'Contrato (PDF)', 'Enviar ao cliente', 'O que fazer'];
+var CAB_PAINEL = ['Reserva', 'Cliente', 'Viagem', 'Situação', 'Pagamento', 'Comprovante', 'Pix conferido', 'Contrato', 'O que fazer'];
 var PN = {}; CAB_PAINEL.forEach(function (h, i) { PN[h] = i + 1; });   // nº da coluna pelo nome
-var CORES_PAINEL = { acao: '#FDE2E1', assinar: '#FFF4CC', espera: '#E7EEF6', ok: '#E4F6EA', fora: '#F1F1F1' };
+// tom → seção, cor forte (faixa e destaque) e cor clara (linha)
+var SECOES_PAINEL = [
+  { tom: 'acao', titulo: 'CONFERIR AGORA', forte: '#C0392B', clara: '#FDECEA' },
+  { tom: 'assinar', titulo: 'PENDENTE (contrato, restante ou telefone)', forte: '#B7791F', clara: '#FFF6DB' },
+  { tom: 'espera', titulo: 'ESPERANDO O CLIENTE PAGAR', forte: '#2B6CB0', clara: '#EBF3FC' },
+  { tom: 'ok', titulo: 'TUDO CERTO', forte: '#2F855A', clara: '#EAF7EF' },
+  { tom: 'fora', titulo: 'CANCELADAS OU VENCIDAS', forte: '#718096', clara: '#F4F5F7' }
+];
 
 function criarAbaPainel_() {
   var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(ABA_PAINEL);
@@ -2883,9 +2859,31 @@ function criarAbaPainel_() {
   return sh;
 }
 
+// o próximo passo de cada reserva (usado na aba de contratos e na coluna "O que fazer" da aba Reservas)
+function situacaoContrato_(l, temComprov, hoje) {
+  var st = l[2], pago = st === 'Sinal pago' || st === 'Pago', fora = st === 'Cancelada' || st === 'Prazo vencido';
+  var total = numero_(l[21]), sinal = numero_(l[22]) || total / 2;
+  var assinado = !!l[COL_CT_EM - 1], conferido = l[COL_CONFERIDO - 1] === true, quitar = l[COL_QUITAR - 1];
+  var fazer = [], tom = 'ok';
+  if (fora) { fazer.push(st === 'Cancelada' ? 'Cancelada' : 'Prazo do pagamento vencido: vaga liberada'); tom = 'fora'; }
+  else if (!pago) { fazer.push('Esperando pagar ' + (quitaJa_(l) ? 'o valor total' : 'o sinal') + (l[COL_PRAZO - 1] instanceof Date ? ' até ' + Utilities.formatDate(l[COL_PRAZO - 1], 'America/Sao_Paulo', 'dd/MM HH:mm') : '')); tom = 'espera'; }
+  else {
+    if (!temComprov) { fazer.push('Falta o comprovante: peça ao cliente ou salve na pasta do Drive'); tom = 'acao'; }
+    else if (!conferido) { fazer.push('Conferir o Pix no Bradesco e marcar ✓'); tom = 'acao'; }
+    if (!assinado) { fazer.push('Contrato não assinado: toque em "Enviar contrato"'); if (tom === 'ok') tom = 'assinar'; }
+    if (st === 'Sinal pago' && quitar instanceof Date && Math.round((quitar - hoje) / 86400000) <= 5) {
+      fazer.push('Cobrar o restante (' + brl_(total - sinal) + ') até ' + Utilities.formatDate(quitar, 'America/Sao_Paulo', 'dd/MM')); if (tom === 'ok') tom = 'assinar';
+    }
+  }
+  if (!fora && !telBom_(l[12])) { fazer.push('Telefone parece errado: corrija na aba Reservas'); if (tom === 'ok') tom = 'assinar'; }
+  if (!fazer.length) fazer.push('Tudo certo ✓');
+  return { tom: tom, texto: fazer.join(' · '), pago: pago, fora: fora, total: total, sinal: sinal, assinado: assinado, conferido: conferido, quitar: quitar };
+}
+
 function atualizarPainelContratos_() {
   var ss = SpreadsheetApp.getActive(), res = ss.getSheetByName(ABA_RESERVAS);
   if (!res || res.getLastRow() < 2) return 0;
+  if (res.getMaxColumns() < CAB_RESERVAS.length) garantirColunasReservas_();
   var sh = criarAbaPainel_();
   var n = res.getLastRow() - 1, larg = CAB_RESERVAS.length;
   var v = res.getRange(2, 1, n, larg).getValues(), dv = res.getRange(2, 1, n, larg).getDisplayValues();
@@ -2894,88 +2892,84 @@ function atualizarPainelContratos_() {
   var pessoas = {}, linhas = [];
   v.forEach(function (l) { if (l[1] && l[2] !== 'Cancelada') pessoas[l[1]] = (pessoas[l[1]] || 0) + 1; });
   var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  var colFazer = [], corFazer = [];
   v.forEach(function (l, i) {
+    colFazer.push(['']); corFazer.push([null]);
     if (!l[1] || !/^Contratante/.test(l[6])) return;
-    var st = l[2], pago = st === 'Sinal pago' || st === 'Pago', fora = st === 'Cancelada' || st === 'Prazo vencido';
-    var total = numero_(l[21]), sinal = numero_(l[22]) || total / 2;
-    var jaPago = st === 'Pago' ? total : st === 'Sinal pago' ? sinal : 0;
     var urlCp = rtCp[i][0] && rtCp[i][0].getLinkUrl(), urlPdf = rtPdf[i][0] && rtPdf[i][0].getLinkUrl();
     var urlCt = rtCt[i][0] && rtCt[i][0].getLinkUrl(), urlCf = rtCf[i][0] && rtCf[i][0].getLinkUrl();
-    var assinado = !!l[COL_CT_EM - 1], conferido = l[COL_CONFERIDO - 1] === true;
-    var quitar = l[COL_QUITAR - 1];
-    // o que fazer (do mais urgente para o menos)
-    var fazer = [], tom = 'ok';
-    if (fora) { fazer.push(st === 'Cancelada' ? 'Cancelada: nada a fazer' : 'Prazo do sinal vencido: vaga liberada'); tom = 'fora'; }
-    else if (!pago) { fazer.push('Esperando o cliente pagar ' + (quitaJa_(l) ? 'o valor total' : 'o sinal') + (l[COL_PRAZO - 1] instanceof Date ? ' (até ' + Utilities.formatDate(l[COL_PRAZO - 1], 'America/Sao_Paulo', 'dd/MM HH:mm') + ')' : '')); tom = 'espera'; }
-    else {
-      if (!urlCp) { fazer.push('Falta o comprovante: peça ao cliente ou salve na pasta do Drive'); tom = 'acao'; }
-      else if (!conferido) { fazer.push('Conferir o Pix no Bradesco e marcar ✓'); tom = 'acao'; }
-      if (!assinado) { fazer.push('Contrato não assinado: envie o link pelo "Enviar ao cliente"'); if (tom === 'ok') tom = 'assinar'; }
-      if (st === 'Sinal pago' && quitar instanceof Date) {
-        var dias = Math.round((quitar - hoje) / 86400000);
-        if (dias <= 5) { fazer.push('Cobrar o restante (' + brl_(total - sinal) + ') até ' + Utilities.formatDate(quitar, 'America/Sao_Paulo', 'dd/MM')); if (tom === 'ok') tom = 'assinar'; }
-      }
-    }
-    if (!fora && !telBom_(l[12])) { fazer.push('Telefone parece errado: corrija na aba Reservas'); if (tom === 'ok') tom = 'assinar'; }
-    if (!fazer.length) fazer.push('Tudo certo ✓');
-    var tel = telWa_(l[12]);
+    var x = situacaoContrato_(l, !!urlCp, hoje), sec = SECOES_PAINEL.filter(function (q) { return q.tom === x.tom; })[0];
+    colFazer[i] = [x.texto]; corFazer[i] = [sec.clara];
+    var st = l[2], pg;
+    if (st === 'Pago') pg = 'Quitado ' + brl_(x.total);
+    else if (st === 'Sinal pago') pg = 'Sinal pago · falta ' + brl_(x.total - x.sinal) + (x.quitar instanceof Date ? ' até ' + Utilities.formatDate(x.quitar, 'America/Sao_Paulo', 'dd/MM') : '');
+    else pg = (quitaJa_(l) ? 'Vai pagar o total ' : 'Vai pagar o sinal ') + brl_(quitaJa_(l) ? x.total : x.sinal);
+    var tel = telWa_(l[12]), qtd = pessoas[l[1]] || 1;
+    var ctTxt = x.assinado ? 'Assinado ✓ (abrir PDF)' : (x.pago ? 'Enviar contrato' : 'Só depois do pagamento');
     linhas.push({
-      ordem: { acao: 0, assinar: 1, espera: 2, ok: 3, fora: 4 }[tom], data: dataDaViagem_(l[5]), tom: tom,
-      vals: [l[1], l[7], dv[i][12], l[4] + ' · ' + dv[i][5], pessoas[l[1]] || 1, st,
-        quitaJa_(l) ? 'Valor total' : 'Sinal (50%)', total, jaPago, Math.max(0, total - jaPago),
-        st === 'Pago' ? 'Quitado' : (quitar instanceof Date ? quitar : dv[i][COL_QUITAR - 1]),
-        urlCp ? 'Abrir comprovante' : (pago ? 'Falta' : '—'), conferido,
-        assinado ? 'Assinado ✓' : (pago ? 'Aguardando assinatura' : 'Só depois do pagamento'),
-        l[COL_CT_EM - 1] || '', urlPdf ? 'Abrir contrato (PDF)' : '—',
-        pago && urlCf ? (assinado ? 'Enviar confirmação' : 'Enviar confirmação + contrato') : '—', fazer.join(' · ')],
-      links: { 3: tel ? 'https://wa.me/' + tel : '', 12: urlCp || '', 14: !assinado && pago ? (urlCt || '') : '', 16: urlPdf || '', 17: pago ? (urlCf || '') : '' }
+      tom: x.tom, data: dataDaViagem_(l[5]), sec: sec,
+      vals: [l[1], String(l[7]).trim() + (qtd > 1 ? '  +' + (qtd - 1) : ''), l[4] + ' · ' + dv[i][5], st, pg,
+        urlCp ? 'Abrir comprovante' : (x.pago ? 'Falta' : '—'), x.conferido, ctTxt, x.texto],
+      links: { 2: tel ? 'https://wa.me/' + tel : '', 6: urlCp || '', 8: x.assinado ? (urlPdf || '') : (x.pago ? (urlCf || urlCt || '') : '') }
     });
   });
-  linhas.sort(function (a, b) { return a.ordem - b.ordem || (a.data || 9e15) - (b.data || 9e15); });
-  // monta a aba
+  // "O que fazer" também na aba Reservas
+  res.getRange(2, COL_FAZER, n, 1).setValues(colFazer).setBackgrounds(corFazer).setFontWeight('bold').setWrap(false);
+  // monta a aba em seções
   sh.setFrozenRows(0); sh.setFrozenColumns(0);
   sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart();
-  sh.clear(); sh.clearConditionalFormatRules();
+  sh.clear(); sh.clearConditionalFormatRules(); sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).clearDataValidations();
   var nc = CAB_PAINEL.length;
   if (sh.getMaxColumns() < nc) sh.insertColumnsAfter(sh.getMaxColumns(), nc - sh.getMaxColumns());
-  var vermelhos = linhas.filter(function (x) { return x.tom === 'acao'; }).length, amarelos = linhas.filter(function (x) { return x.tom === 'assinar'; }).length;
-  sh.getRange(1, 1).setValue('Contratos e comprovantes  ·  ' + (vermelhos ? vermelhos + ' para conferir agora' : 'nada urgente') + (amarelos ? '  ·  ' + amarelos + ' com contrato ou pagamento pendente' : '') +
-    '  ·  atualizado ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm'));
-  sh.getRange(1, 1, 1, nc).setFontWeight('bold').setFontSize(12).setFontColor('#FFFFFF').setBackground('#06284D').setVerticalAlignment('middle');
-  sh.getRange(1, 1).setNote('Vermelho: conferir agora (comprovante ou Pix).\nAmarelo: falta assinar o contrato ou cobrar o restante.\nAzul: esperando o cliente pagar.\nVerde: tudo certo.\nCinza: cancelada ou vencida.\n\nDá para mudar a "Situação" e marcar "Pix conferido" aqui: a aba Reservas é atualizada junto.');
-  sh.setRowHeight(1, 34);
-  sh.getRange(2, 1, 1, nc).setValues([CAB_PAINEL]).setFontWeight('bold').setFontColor('#FFFFFF').setBackground('#0A4D8C').setWrap(true).setVerticalAlignment('middle');
-  sh.getRange(2, PN['Situação']).setBackground('#7A3608').setNote('Pode mudar aqui: a reserva inteira muda na aba Reservas (Sinal pago e Pago preparam a confirmação e o contrato).');
-  sh.getRange(2, PN['Pix conferido']).setBackground('#7A3608').setNote('Marque depois de ver no app do Bradesco que o Pix entrou.');
-  sh.setFrozenRows(2); sh.setFrozenColumns(2);
-  if (linhas.length) {
-    var r = sh.getRange(3, 1, linhas.length, nc);
-    r.setValues(linhas.map(function (x) { return x.vals; })).setVerticalAlignment('middle').setWrap(false);
-    r.setBackgrounds(linhas.map(function (x) { var c = CORES_PAINEL[x.tom]; return CAB_PAINEL.map(function () { return c; }); }));
-    [3, 12, 14, 16, 17].forEach(function (col) {
-      sh.getRange(3, col, linhas.length, 1).setRichTextValues(linhas.map(function (x) {
-        var t = col === 3 ? String(x.vals[2] || '') : String(x.vals[col - 1]);
-        var b = SpreadsheetApp.newRichTextValue().setText(t || ' ');
-        if (x.links[col] && t) b.setLinkUrl(x.links[col]);
-        return [b.build()];
+  if (sh.getMaxColumns() > nc) sh.showColumns(nc + 1, sh.getMaxColumns() - nc);
+  var conta = {}; linhas.forEach(function (x) { conta[x.tom] = (conta[x.tom] || 0) + 1; });
+  sh.getRange(1, 1, 1, nc).setBackground('#06284D');
+  sh.getRange(1, 1).setValue('CONTRATOS E COMPROVANTES   ' + (conta.acao ? '🔴 ' + conta.acao + ' para conferir   ' : '') + (conta.assinar ? '🟡 ' + conta.assinar + ' pendente(s)   ' : '') +
+    (conta.espera ? '🔵 ' + conta.espera + ' esperando pagamento   ' : '') + (conta.ok ? '🟢 ' + conta.ok + ' tudo certo   ' : '') + '·  atualizado ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm'))
+    .setFontWeight('bold').setFontSize(12).setFontColor('#FFFFFF').setVerticalAlignment('middle')
+    .setNote('Dá para mudar a "Situação" e marcar "Pix conferido" aqui: a aba Reservas é atualizada junto.\nToque no nome do cliente para abrir o WhatsApp dele.\n"Enviar contrato" abre a mensagem de confirmação com o link do contrato.');
+  sh.setRowHeight(1, 40);
+  sh.getRange(2, 1, 1, nc).setValues([CAB_PAINEL]).setFontWeight('bold').setFontColor('#06284D').setBackground('#DCE6F2').setVerticalAlignment('middle')
+    .setBorder(null, null, true, null, null, null, '#06284D', SpreadsheetApp.BorderStyle.SOLID_MEDIUM);
+  sh.getRange(2, PN['Situação']).setNote('Pode mudar aqui: a reserva inteira muda na aba Reservas.');
+  sh.getRange(2, PN['Pix conferido']).setNote('Marque depois de ver no app do Bradesco que o Pix entrou.');
+  sh.setRowHeight(2, 28);
+  var linha = 3, blocos = [];
+  SECOES_PAINEL.forEach(function (sec) {
+    var grupo = linhas.filter(function (x) { return x.tom === sec.tom; }).sort(function (a, b) { return (a.data || 9e15) - (b.data || 9e15); });
+    if (!grupo.length) return;
+    blocos.push({ titulo: linha, ini: linha + 1, qtd: grupo.length, sec: sec, grupo: grupo });
+    linha += grupo.length + 2;   // título + linhas + uma linha em branco
+  });
+  var precisa = Math.max(linha, 4);
+  if (sh.getMaxRows() < precisa) sh.insertRowsAfter(sh.getMaxRows(), precisa - sh.getMaxRows());
+  blocos.forEach(function (b) {
+    sh.getRange(b.titulo, 1).setValue(b.sec.titulo + '  (' + b.qtd + ')');
+    sh.getRange(b.titulo, 1, 1, nc).setBackground(b.sec.forte).setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(10);
+    sh.setRowHeight(b.titulo, 24);
+    var r = sh.getRange(b.ini, 1, b.qtd, nc);
+    r.setValues(b.grupo.map(function (x) { return x.vals; })).setVerticalAlignment('middle').setWrap(true).setFontSize(10).setFontColor('#1A202C')
+      .setBackground('#FFFFFF').setBorder(null, null, true, null, null, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
+    [2, 6, 8].forEach(function (col) {
+      sh.getRange(b.ini, col, b.qtd, 1).setRichTextValues(b.grupo.map(function (x) {
+        var t = String(x.vals[col - 1] || ' '), rb = SpreadsheetApp.newRichTextValue().setText(t);
+        if (x.links[col]) rb.setLinkUrl(x.links[col]);
+        return [rb.build()];
       }));
     });
-    sh.getRange(3, PN['Situação'], linhas.length, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS, true).build()).setFontWeight('bold');
-    sh.getRange(3, PN['Pix conferido'], linhas.length, 1).insertCheckboxes();
-    sh.getRange(3, PN['Total'], linhas.length, 3).setNumberFormat('"R$" #,##0.00');
-    sh.getRange(3, PN['Quitar até'], linhas.length, 1).setNumberFormat('dd/mm/yyyy');
-    sh.getRange(3, PN['Assinado em'], linhas.length, 1).setNumberFormat('dd/mm/yyyy hh:mm');
-    sh.getRange(3, PN['O que fazer'], linhas.length, 1).setFontWeight('bold').setWrap(true);
-    sh.getRange(3, PN['Contrato'], linhas.length, 1).setFontWeight('bold');
-    sh.getRange(3, 1, linhas.length, 1).setFontWeight('bold');
-    // só "Situação" e "Pix conferido" são para mexer: o resto vem da aba Reservas
-    sh.getRange(3, 1, linhas.length, nc).setBorder(null, null, true, null, null, true, '#C9D8E8', SpreadsheetApp.BorderStyle.SOLID);
-  } else {
-    sh.getRange(3, 1).setValue('Nenhuma reserva ainda.');
-  }
-  var larguras = [92, 190, 120, 170, 64, 110, 96, 92, 92, 92, 90, 130, 72, 170, 120, 140, 190, 380];
-  larguras.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+    sh.getRange(b.ini, 1, b.qtd, 1).setFontWeight('bold').setBackground(b.sec.clara)
+      .setBorder(null, true, null, null, null, null, b.sec.forte, SpreadsheetApp.BorderStyle.SOLID_THICK);
+    sh.getRange(b.ini, PN['O que fazer'], b.qtd, 1).setBackground(b.sec.clara).setFontWeight('bold').setFontColor(b.sec.forte === '#718096' ? '#4A5568' : b.sec.forte);
+    sh.getRange(b.ini, PN['Situação'], b.qtd, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS, true).build()).setFontWeight('bold');
+    sh.getRange(b.ini, PN['Pix conferido'], b.qtd, 1).insertCheckboxes().setHorizontalAlignment('center');
+    sh.getRange(b.ini, PN['Contrato'], b.qtd, 1).setFontWeight('bold');
+    for (var k = 0; k < b.qtd; k++) sh.setRowHeight(b.ini + k, 34);
+  });
+  if (!blocos.length) sh.getRange(3, 1).setValue('Nenhuma reserva ainda.');
+  sh.setFrozenRows(2); sh.setFrozenColumns(1);
+  [96, 210, 170, 112, 210, 130, 74, 170, 360].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   if (sh.getMaxColumns() > nc) sh.hideColumns(nc + 1, sh.getMaxColumns() - nc);
+  sh.setHiddenGridlines(true);
   return linhas.length;
 }
 

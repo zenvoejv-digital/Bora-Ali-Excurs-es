@@ -39,10 +39,9 @@ Use **Implantar › Gerenciar implantações › editar (lápis) › Versão: No
 - **Reservas:** quando o cliente pagar o sinal, mude o *Status* para **Sinal pago**. Se cancelar, use **Cancelada**: a vaga volta para o site.
 - **Agenda:** cada linha é uma viagem. Veja a seção *Agenda do site (editada pelos gestores)* abaixo.
 - **Buscar uma reserva (quando o cliente mandar o código):**
-  - **Aba Buscar** (a primeira da planilha): digite na célula laranja o **código** (ex.: `BA-K3F9Q2`), parte do **nome**, o **CPF** (com ou sem pontos) ou o **telefone**, e aperte Enter. Todos os passageiros daquela reserva aparecem embaixo, na hora.
-  - **Sinal pago aparece sozinho:** quando uma reserva vira *Sinal pago* (ao marcar o Status), a aba Buscar já mostra essa reserva, com uma faixa verde em cima dizendo quem pagou e a hora. A nota dessa faixa guarda os últimos 15 sinais pagos.
-  - **Menu Bora Ali › Buscar reserva:** abre uma janela com o resumo da reserva (status, passageiros, pagamento, sinal e telefone) e já deixa as linhas selecionadas na aba Reservas, prontas para mudar o status.
-  - Se a planilha foi criada antes dessa função, use **Bora Ali › Ir para a aba de busca** uma vez para criar a aba.
+  - **Menu Bora Ali › Buscar reserva:** digite o **código**, parte do **nome**, o **CPF** ou o **telefone**. Abre uma janela com o resumo e a aba **Reservas** passa a mostrar só aquela reserva. Para ver todas de novo: **Bora Ali › Mostrar todas as reservas**.
+  - Cada coluna da aba Reservas também tem o **filtro com busca** no cabeçalho (o ícone ao lado do nome da coluna).
+  - Os dados pessoais (RG, CPF, endereço, emergência, responsável do menor…) ficam **agrupados e fechados**: clique no **+** acima das colunas para abrir. Assim nome, viagem, pagamento, comprovante, contrato e **O que fazer** ficam lado a lado.
 - **Painel dos gestores (restrito), menu Bora Ali › Painel dos gestores (restrito):**
   - É um **arquivo separado** ("Bora Ali - Painel dos gestores (restrito)"), na mesma pasta do Drive. Funcionários que só acessam a planilha de reservas **não veem** esse arquivo.
   - **Atualizar e abrir o painel:** refaz as contas e mostra o link. A primeira vez cria o arquivo.
@@ -137,7 +136,7 @@ Para os prazos vencidos liberarem a vaga sozinhos: menu **Bora Ali › Pagamento
 - o arquivo vai para a pasta **Bora Ali - Comprovantes de Pix** no Drive;
 - a reserva vira **Sinal pago sozinha** (não precisa mexer no Status), com uma nota nas Observações;
 - a coluna **AU (Comprovante do sinal)** ganha o link **Abrir comprovante**, em **amarelo**;
-- a aba Buscar mostra a faixa verde avisando que chegou comprovante;
+- a aba **Contratos e comprovantes** mostra a reserva em vermelho, para conferir o Pix;
 - o cliente já vê "Reserva confirmada" e o botão **Assinar o contrato da viagem**.
 
 **O que a agência faz:** abra o comprovante, confira no app do Bradesco se o Pix entrou e marque **AV (Pix conferido)**: o amarelo vira verde. Se o Pix **não** entrou, mude o Status para **Cancelada** (ou fale com o cliente). O pagamento total continua manual: quando o cliente quitar, mude o Status para **Pago**.
@@ -160,7 +159,7 @@ O restante da viagem deve ser pago até **10 dias antes da viagem** (ex.: viagem
 
 - Quando o cliente quitar, mude o Status para **Pago**: aí não há cancelamento.
 - Se passar do prazo e a reserva ainda estiver em **Sinal pago**, a planilha **cancela sozinha** (Status = Cancelada) e a vaga volta para o site. A conferência roda a cada 10 minutos.
-- Na reserva cancelada aparece, na coluna **"Confirmação ao cliente"**, o link **"Avisar o cliente do cancelamento"** (WhatsApp com a mensagem pronta), e a aba Buscar mostra o aviso.
+- Na reserva cancelada aparece, na coluna **"Confirmação ao cliente"**, o link **"Avisar o cliente do cancelamento"** (WhatsApp com a mensagem pronta), e a aba Contratos e comprovantes mostra a reserva em cinza.
 - Para dar **mais prazo** a um cliente, é só mudar a data na coluna "Quitar até".
 - Para mudar os 10 dias, altere `DIAS_ANTES_QUITAR` no começo do código (e `DIAS_QUITAR_RESERVA_EM_CIMA` para quem reserva em cima da hora).
 
