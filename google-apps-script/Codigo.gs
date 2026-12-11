@@ -213,6 +213,10 @@ function organizarColunasReservas_() {
   // contrato, comprovante, Pix conferido, quitação e "pagar agora" ficam só na aba "Contratos e comprovantes"
   // (as colunas continuam aqui, escondidas: é onde o site e a planilha guardam esses dados)
   r.hideColumns(COL_CONTRATO, COL_PAGAR - COL_CONTRATO + 1);
+  // apagar ou mover coluna da aba Reservas embaralha os dados das reservas: o cabeçalho avisa antes
+  if (!r.getProtections(SpreadsheetApp.ProtectionType.RANGE).some(function (p) { return p.getDescription() === 'cabecalho-reservas'; })) {
+    r.getRange('1:1').protect().setDescription('cabecalho-reservas').setWarningOnly(true);
+  }
   filtroReservas_(r);
 }
 function organizarColunasReservas() {
