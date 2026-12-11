@@ -235,7 +235,7 @@ R. Mal. Deodoro da Fonseca, 1117 - Vila Nova</a>
 
 </div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
-<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="bk-nasc">Data de nascimento *</label><input id="bk-nasc" class="f-input" type="date" ></div>
+<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="bk-nasc">Data de nascimento *</label><input id="bk-nasc" class="f-input" type="date" aria-describedby="bk-nasc-msg"><span class="f-hint" id="bk-nasc-msg" aria-live="polite">Já viajou com a gente? Com CPF e nascimento, preenchemos o resto.</span></div>
 
 <div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="bk-tel">Telefone / WhatsApp *</label><input id="bk-tel" class="f-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 90000-0000"></div>
 
@@ -439,9 +439,9 @@ Agendar pelo WhatsApp
 <button type="button" id="sinal-banner-ver" style="font-family: inherit; background: #FFFFFF; color: #06284D; font-weight: 800; border: none; padding: 8px 16px; border-radius: 999px; min-height: 40px; cursor: pointer">Ver reserva</button>
 <button type="button" id="sinal-banner-fechar" aria-label="Fechar aviso" style="font-family: inherit; background: transparent; border: none; color: #FFFFFF; font-size: 22px; cursor: pointer; min-width: 40px; min-height: 40px">×</button>
 </div>
-<script src="/assets/js/data.js"></script>
+<script src="/assets/js/data.js?v=10"></script>
 <script src="/assets/js/art.js"></script>
 <script src="/assets/js/autorizacao.js"></script>
-<script src="/assets/js/main.js?v=9"></script>
+<script src="/assets/js/main.js?v=10"></script>
 </body>
 </html>

@@ -89,10 +89,18 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#F7FAFE}
           <label>Nascimento<input id="nascimento" type="date"></label>
           <label>CEP<input id="cep" inputmode="numeric" placeholder="13320-000" maxlength="9"></label>
         </div>
-        <div class="grid" style="grid-template-columns:2fr 1fr">
-          <label>Endereço (rua, número, bairro)<input id="endereco" placeholder="Rua Exemplo, 123 - Centro"></label>
-          <label>Cidade<input id="cidade" placeholder="Salto - SP"></label>
+        <div class="grid">
+          <label>Rua<input id="rua" placeholder="Rua Exemplo"></label>
+          <label>Número<input id="numero" placeholder="123"></label>
+          <label>Complemento<input id="complemento" placeholder="Apto, bloco, casa"></label>
+          <label>Bairro<input id="bairro" placeholder="Centro"></label>
+          <label>Cidade / UF<input id="cidade" placeholder="Salto/SP"></label>
         </div>
+        <div class="grid">
+          <label>Contato de emergência (nome)<input id="emgNome" placeholder="Quem avisar se precisar"></label>
+          <label>Contato de emergência (telefone)<input id="emgTel" inputmode="tel" placeholder="(11) 90000-0000"></label>
+        </div>
+        <p class="muted">Com <b>CPF e data de nascimento</b> preenchidos, o cliente que reservar pelo site tem estes dados preenchidos sozinhos.</p>
         <label>Observações<textarea id="observacoes" placeholder="Ex.: prefere viagens de praia, sempre vai com a família"></textarea></label>
         <label class="check"><input type="checkbox" id="novidades"> Aceita receber novidades pelo WhatsApp</label>
         <div style="display:flex;flex-direction:column;gap:8px">
@@ -189,10 +197,10 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#F7FAFE}
     if (c.length !== 8) return;
     fetch('https://viacep.com.br/ws/' + c + '/json/').then(function (r) { return r.json(); }).then(function (d) {
       if (!d || d.erro) return;
-      if (!$('endereco').value && d.logradouro) $('endereco').value = d.logradouro + ', ' + (d.bairro ? ' - ' + d.bairro : '');
-      if (!$('cidade').value && d.localidade) $('cidade').value = d.localidade + (d.uf ? ' - ' + d.uf : '');
-      $('endereco').focus();
-      if (d.logradouro) { var pos = d.logradouro.length + 2; $('endereco').setSelectionRange(pos, pos); }
+      if (d.logradouro) $('rua').value = d.logradouro;
+      if (d.bairro) $('bairro').value = d.bairro;
+      if (d.localidade) $('cidade').value = d.localidade + (d.uf ? '/' + d.uf : '');
+      $('numero').focus();
     }).catch(function () {});
   });
 
@@ -226,11 +234,17 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#F7FAFE}
     limpar(); editando = id; var d = c.data;
     $('nome').value = d.nome || ''; $('cpf').value = fmtCpf(d.cpf); $('telefone').value = d.telefone || '';
     $('email').value = d.email || ''; $('cidade').value = d.cidade || ''; $('nascimento').value = d.nascimento || '';
-    $('cep').value = d.cep || ''; $('endereco').value = d.endereco || '';
+    $('cep').value = d.cep || ''; $('rua').value = d.rua || ''; $('numero').value = d.numero || '';
+    $('complemento').value = d.complemento || ''; $('bairro').value = d.bairro || '';
+    $('emgNome').value = d.emg_nome || ''; $('emgTel').value = d.emg_tel || '';
     $('observacoes').value = d.observacoes || ''; $('novidades').checked = !!d.aceita_novidades;
     (v.data || []).forEach(linhaViagem);
     $('tituloForm').textContent = 'Editar: ' + d.nome; $('salvar').textContent = 'Salvar alterações';
-    aviso('msgForm', d.origem === 'planilha' ? 'Este cliente veio das reservas do site. As reservas dele continuam na planilha.' : '', true);
+    var avisos = [];
+    if (d.origem === 'planilha') avisos.push('Este cliente veio das reservas do site. As reservas dele continuam na planilha.');
+    if (!d.rua && d.endereco) avisos.push('Endereço antigo: ' + d.endereco + ' (separe nos campos acima).');
+    if (!d.nascimento) avisos.push('Sem data de nascimento: preencha para ele ter os dados preenchidos sozinhos no site.');
+    aviso('msgForm', avisos.join(' '), true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
@@ -246,10 +260,14 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#F7FAFE}
       nome: $('nome').value.trim(), cpf: cpf || null, telefone: $('telefone').value.trim() || null,
       email: $('email').value.trim() || null, cidade: $('cidade').value.trim() || null,
       cep: digitos($('cep').value) ? digitos($('cep').value).replace(/(\d{5})(\d{3})/, '$1-$2') : null,
-      endereco: $('endereco').value.trim() || null,
+      rua: $('rua').value.trim() || null, numero: $('numero').value.trim() || null,
+      complemento: $('complemento').value.trim() || null, bairro: $('bairro').value.trim() || null,
+      emg_nome: $('emgNome').value.trim() || null, emg_tel: $('emgTel').value.trim() || null,
       nascimento: $('nascimento').value || null, observacoes: $('observacoes').value.trim() || null,
       aceita_novidades: $('novidades').checked
     };
+    dados.endereco = dados.rua ? dados.rua + ', ' + (dados.numero || 's/n') + (dados.complemento ? ' - ' + dados.complemento : '') +
+      ' - ' + (dados.bairro || '') + ', ' + (dados.cidade || '') + (dados.cep ? ' - CEP ' + dados.cep : '') : null;
     $('salvar').disabled = true;
     try {
       var id = editando, r;

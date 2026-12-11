@@ -171,3 +171,92 @@ grant select, insert, update, delete on public.reservas, public.clientes, public
 
 -- 11/12/2026: CEP no cadastro de clientes
 alter table public.clientes add column if not exists cep text;
+
+-- 11/12/2026: endereço em campos, contato de emergência e preenchimento automático no site
+alter table public.clientes
+  add column if not exists rua text, add column if not exists numero text, add column if not exists complemento text,
+  add column if not exists bairro text, add column if not exists emg_nome text, add column if not exists emg_tel text;
+
+create or replace function private.partes_endereco(t text) returns jsonb
+language plpgsql immutable set search_path = '' as $$
+declare m text[]; resto text; i int;
+begin
+  m := regexp_match(coalesce(t, ''), '^\s*([^,]+),\s*(.*)\s+-\s+([^,]+),\s*(.+)\s+-\s+CEP\s*(\S+)\s*$');
+  if m is null then return '{}'::jsonb; end if;
+  resto := m[2];
+  i := position(' - ' in resto);
+  return jsonb_build_object('rua', btrim(m[1]),
+    'numero', btrim(case when i > 0 then left(resto, i - 1) else resto end),
+    'complemento', nullif(btrim(case when i > 0 then substring(resto from i + 3) else '' end), ''),
+    'bairro', btrim(m[3]), 'cidade', btrim(m[4]), 'cep', btrim(m[5]));
+end $$;
+grant execute on function private.partes_endereco(text) to authenticated, service_role;
+
+create or replace function private.reserva_para_cliente() returns trigger
+language plpgsql set search_path = '' as $$
+declare v_cpf text := private.so_digitos(new.cpf); v_id bigint; e jsonb;
+begin
+  new.sincronizado_em := now();
+  if v_cpf is null or length(v_cpf) <> 11 or coalesce(btrim(new.nome), '') = '' then return new; end if;
+  e := private.partes_endereco(new.dados->>'Endereço');
+  insert into public.clientes as c (cpf, nome, nascimento, rg, telefone, email, aceita_novidades, origem,
+    endereco, rua, numero, complemento, bairro, cidade, cep, emg_nome, emg_tel)
+  values (v_cpf, btrim(new.nome), private.data_br(new.nascimento), nullif(btrim(new.dados->>'RG'), ''),
+    nullif(btrim(new.telefone), ''), nullif(btrim(new.email), ''), coalesce(new.aceita_novidades, false), 'planilha',
+    nullif(btrim(new.dados->>'Endereço'), ''), e->>'rua', e->>'numero', e->>'complemento', e->>'bairro', e->>'cidade', e->>'cep',
+    nullif(btrim(new.dados->>'Emergência (nome)'), ''), nullif(btrim(new.dados->>'Emergência (tel.)'), ''))
+  on conflict (cpf) do update set
+    rg = coalesce(excluded.rg, c.rg),
+    telefone = coalesce(excluded.telefone, c.telefone),
+    email = coalesce(excluded.email, c.email),
+    nascimento = coalesce(c.nascimento, excluded.nascimento),
+    aceita_novidades = c.aceita_novidades or excluded.aceita_novidades,
+    endereco = coalesce(excluded.endereco, c.endereco),
+    rua = case when excluded.rua is not null then excluded.rua else c.rua end,
+    numero = case when excluded.rua is not null then excluded.numero else c.numero end,
+    complemento = case when excluded.rua is not null then excluded.complemento else c.complemento end,
+    bairro = case when excluded.rua is not null then excluded.bairro else c.bairro end,
+    cidade = case when excluded.rua is not null then excluded.cidade else c.cidade end,
+    cep = case when excluded.rua is not null then excluded.cep else c.cep end,
+    emg_nome = coalesce(excluded.emg_nome, c.emg_nome),
+    emg_tel = coalesce(excluded.emg_tel, c.emg_tel),
+    atualizado_em = now()
+  returning c.id into v_id;
+  new.cliente_id := v_id;
+  return new;
+end $$;
+
+create table private.buscas_cliente (
+  id bigint generated always as identity primary key,
+  ip text, cpf text, ok boolean not null, em timestamptz not null default now()
+);
+create index buscas_cliente_em_idx on private.buscas_cliente (em);
+alter table private.buscas_cliente enable row level security;
+revoke all on private.buscas_cliente from anon, authenticated;
+
+-- Pública de propósito (o alerta do Supabase sobre SECURITY DEFINER é esperado):
+-- só devolve dados se CPF + nascimento baterem; 5 erros por IP em 15 min ou por CPF em 1 h bloqueiam.
+create or replace function public.buscar_cliente(p_cpf text, p_nascimento date) returns jsonb
+language plpgsql volatile security definer set search_path = '' as $$
+declare
+  h json := nullif(current_setting('request.headers', true), '')::json;
+  v_ip text := coalesce(h->>'cf-connecting-ip', btrim(split_part(h->>'x-forwarded-for', ',', 1)), 'desconhecido');
+  v_cpf text := private.so_digitos(p_cpf);
+  c public.clientes; v_ok boolean;
+begin
+  delete from private.buscas_cliente where em < now() - interval '1 day';
+  if (select count(*) from private.buscas_cliente where ip = v_ip and not ok and em > now() - interval '15 minutes') >= 5
+     or (select count(*) from private.buscas_cliente where cpf = v_cpf and not ok and em > now() - interval '1 hour') >= 5 then
+    return jsonb_build_object('status', 'limite');
+  end if;
+  if v_cpf is null or length(v_cpf) <> 11 or p_nascimento is null then return jsonb_build_object('status', 'nao_encontrado'); end if;
+  select * into c from public.clientes where cpf = v_cpf and nascimento = p_nascimento;
+  v_ok := found;
+  insert into private.buscas_cliente (ip, cpf, ok) values (v_ip, v_cpf, v_ok);
+  if not v_ok then return jsonb_build_object('status', 'nao_encontrado'); end if;
+  return jsonb_strip_nulls(jsonb_build_object('status', 'ok', 'nome', c.nome, 'rg', c.rg, 'telefone', c.telefone, 'email', c.email,
+    'cep', c.cep, 'rua', c.rua, 'numero', c.numero, 'complemento', c.complemento, 'bairro', c.bairro, 'cidade', c.cidade,
+    'emg_nome', c.emg_nome, 'emg_tel', c.emg_tel));
+end $$;
+revoke execute on function public.buscar_cliente(text, date) from public;
+grant execute on function public.buscar_cliente(text, date) to anon, authenticated;

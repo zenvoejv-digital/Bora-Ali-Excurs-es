@@ -29,6 +29,15 @@ com nome, CPF, nascimento, endereço, CEP, cidade, contato e as viagens feitas. 
 das reservas (a cada 10 minutos) ou na hora pelo menu **Bora Ali › Banco de dados (clientes) › Puxar os clientes cadastrados agora**.
 Ela é refeita a cada atualização: para corrigir um cliente, use a página, não a aba.
 
+## Reserva preenchida sozinha no site
+
+No formulário de reserva, quem já é cliente digita **CPF e data de nascimento** e o site preenche o que estiver vazio:
+nome, RG, telefone, e-mail, endereço completo e contato de emergência. Serve para os clientes do site (vindos da planilha)
+e para os cadastrados pelos gestores, desde que tenham **data de nascimento** salva.
+
+Segurança: a busca só devolve dados quando os dois batem. Depois de 5 erros no mesmo aparelho (15 min) ou no mesmo CPF (1 hora),
+ela para de responder por um tempo. Dados de saúde não são preenchidos.
+
 ## Dar acesso a um gestor
 
 1. No Supabase: **Authentication › Users › Add user › Create new user**, com e-mail e senha, marcando *Auto Confirm User*.

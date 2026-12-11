@@ -47,6 +47,12 @@ window.BORA_CONFIG = {
   // e a agenda pode ser editada pela planilha. Vazio = só WhatsApp.
   planilhaUrl: "https://script.google.com/macros/s/AKfycbxc8vTkj2fgipQoBu_R_DjonauV-8KmSXYLSwz6M9lfm1_3h4QNbC7-02L4H7DovIWM7A/exec",
 
+  // Banco de dados (Supabase): quem já viajou digita CPF + data de nascimento e o formulário se preenche sozinho.
+  // A chave abaixo é a pública (publicável): ela só consegue usar a busca protegida, nunca ler a lista de clientes.
+  // Vazio = sem preenchimento automático.
+  supabaseUrl: "https://vwndhjoqzecepqbglgbl.supabase.co",
+  supabaseKey: "sb_publishable_bQtQNl7Ay70ktE6NPUPShw__tk0tRj4",
+
   // Link para avaliar a agência no Google (Perfil da Empresa › Pedir avaliações). Vazio = não mostra.
   linkAvaliacao: "",
 
