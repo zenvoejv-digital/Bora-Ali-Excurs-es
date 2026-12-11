@@ -168,3 +168,6 @@ grant select on public.clientes_resumo to authenticated;
 grant usage on schema private to service_role;
 grant execute on function private.reserva_para_cliente(), private.tocar_atualizado(), private.data_br(text), private.so_digitos(text) to service_role;
 grant select, insert, update, delete on public.reservas, public.clientes, public.viagens_anteriores, public.gestores to service_role;
+
+-- 11/12/2026: CEP no cadastro de clientes
+alter table public.clientes add column if not exists cep text;

@@ -86,8 +86,12 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#F7FAFE}
           <label>CPF<input id="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"></label>
           <label>Telefone / WhatsApp<input id="telefone" inputmode="tel" placeholder="(11) 99999-9999"></label>
           <label>E-mail<input id="email" type="email"></label>
-          <label>Cidade<input id="cidade" placeholder="Salto"></label>
           <label>Nascimento<input id="nascimento" type="date"></label>
+          <label>CEP<input id="cep" inputmode="numeric" placeholder="13320-000" maxlength="9"></label>
+        </div>
+        <div class="grid" style="grid-template-columns:2fr 1fr">
+          <label>Endereço (rua, número, bairro)<input id="endereco" placeholder="Rua Exemplo, 123 - Centro"></label>
+          <label>Cidade<input id="cidade" placeholder="Salto - SP"></label>
         </div>
         <label>Observações<textarea id="observacoes" placeholder="Ex.: prefere viagens de praia, sempre vai com a família"></textarea></label>
         <label class="check"><input type="checkbox" id="novidades"> Aceita receber novidades pelo WhatsApp</label>
@@ -178,6 +182,20 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#F7FAFE}
   }
   $('busca').addEventListener('input', desenhar);
 
+  // CEP preenche o endereço e a cidade (o número a pessoa completa)
+  $('cep').addEventListener('input', function () {
+    var c = digitos(this.value);
+    if (c.length > 5) this.value = c.slice(0, 5) + '-' + c.slice(5, 8);
+    if (c.length !== 8) return;
+    fetch('https://viacep.com.br/ws/' + c + '/json/').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || d.erro) return;
+      if (!$('endereco').value && d.logradouro) $('endereco').value = d.logradouro + ', ' + (d.bairro ? ' - ' + d.bairro : '');
+      if (!$('cidade').value && d.localidade) $('cidade').value = d.localidade + (d.uf ? ' - ' + d.uf : '');
+      $('endereco').focus();
+      if (d.logradouro) { var pos = d.logradouro.length + 2; $('endereco').setSelectionRange(pos, pos); }
+    }).catch(function () {});
+  });
+
   function linhaViagem(v) {
     v = v || {};
     var d = document.createElement('div'); d.className = 'viagem';
@@ -208,6 +226,7 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#F7FAFE}
     limpar(); editando = id; var d = c.data;
     $('nome').value = d.nome || ''; $('cpf').value = fmtCpf(d.cpf); $('telefone').value = d.telefone || '';
     $('email').value = d.email || ''; $('cidade').value = d.cidade || ''; $('nascimento').value = d.nascimento || '';
+    $('cep').value = d.cep || ''; $('endereco').value = d.endereco || '';
     $('observacoes').value = d.observacoes || ''; $('novidades').checked = !!d.aceita_novidades;
     (v.data || []).forEach(linhaViagem);
     $('tituloForm').textContent = 'Editar: ' + d.nome; $('salvar').textContent = 'Salvar alterações';
@@ -226,6 +245,8 @@ tbody tr{cursor:pointer}tbody tr:hover td{background:#F7FAFE}
     var dados = {
       nome: $('nome').value.trim(), cpf: cpf || null, telefone: $('telefone').value.trim() || null,
       email: $('email').value.trim() || null, cidade: $('cidade').value.trim() || null,
+      cep: digitos($('cep').value) ? digitos($('cep').value).replace(/(\d{5})(\d{3})/, '$1-$2') : null,
+      endereco: $('endereco').value.trim() || null,
       nascimento: $('nascimento').value || null, observacoes: $('observacoes').value.trim() || null,
       aceita_novidades: $('novidades').checked
     };

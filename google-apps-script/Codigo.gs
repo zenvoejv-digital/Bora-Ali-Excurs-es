@@ -142,7 +142,8 @@ function onOpen() {
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Banco de dados (clientes)')
       .addItem('Ligar o banco de dados (1ª vez)', 'configurarSupabase')
-      .addItem('Copiar as reservas agora', 'sincronizarSupabaseMenu'))
+      .addItem('Copiar as reservas agora', 'sincronizarSupabaseMenu')
+      .addItem('Puxar os clientes cadastrados agora', 'puxarClientesSupabaseMenu'))
     .addToUi();
 }
 
@@ -3067,9 +3068,10 @@ function configurarSupabase() {
   var t = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/reservas?select=id&limit=1', { muteHttpExceptions: true, headers: { apikey: k } });
   if (t.getResponseCode() !== 200) { ui.alert('A chave não funcionou (erro ' + t.getResponseCode() + '). Confira se copiou a chave secreta inteira.'); return; }
   var res = sincronizarSupabase(true);
+  try { puxarClientesSupabase(); } catch (e) { /* segue */ }
   ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'sincronizarSupabaseAgendado') ScriptApp.deleteTrigger(tr); });
   ScriptApp.newTrigger('sincronizarSupabaseAgendado').timeBased().everyMinutes(10).create();
-  ui.alert('Banco de dados ligado! ' + res.enviadas + ' linhas de reserva copiadas agora.\nDaqui pra frente a cópia acontece sozinha a cada 10 minutos.');
+  ui.alert('Banco de dados ligado! ' + res.enviadas + ' linhas de reserva copiadas agora.\nOs clientes cadastrados na área da gestão estão na aba "' + ABA_CADASTRADOS + '".\nDaqui pra frente tudo se atualiza sozinho a cada 10 minutos.');
 }
 
 function sincronizarSupabaseMenu() {
@@ -3077,7 +3079,11 @@ function sincronizarSupabaseMenu() {
   var res = sincronizarSupabase(false);
   SpreadsheetApp.getUi().alert(res.erro ? 'Não deu certo: ' + res.erro : 'Pronto! ' + res.enviadas + ' linhas de reserva copiadas para o banco de dados.');
 }
-function sincronizarSupabaseAgendado() { if (chaveSupabase_()) sincronizarSupabase(true); }
+function sincronizarSupabaseAgendado() {
+  if (!chaveSupabase_()) return;
+  sincronizarSupabase(true);
+  try { puxarClientesSupabase(); } catch (e) { Logger.log('Supabase clientes: ' + e); }
+}
 
 function numBR_(v) {
   if (typeof v === 'number') return v;
@@ -3136,4 +3142,55 @@ function sincronizarSupabase(silencioso) {
   }
   if (!silencioso) SpreadsheetApp.getActive().toast(enviadas + ' linhas copiadas para o banco de dados.', 'Bora Ali', 5);
   return { enviadas: enviadas };
+}
+
+// ---------- clientes cadastrados no banco (área da gestão) → aba da planilha ----------
+// A aba é refeita a cada atualização: edite os clientes pela página gestao/clientes do site, não aqui.
+var ABA_CADASTRADOS = 'Clientes cadastrados';
+var CAB_CADASTRADOS = ['Nome', 'CPF', 'Nascimento', 'Endereço', 'CEP', 'Cidade', 'Telefone', 'E-mail',
+  'Viagens (qtd.)', 'Viagens feitas', 'Última viagem', 'Total gasto', 'Aceita novidades', 'Observações', 'Cadastrado em', 'Atualizado em'];
+
+function dataBR_(iso) { if (!iso) return ''; var p = String(iso).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+function cpfBR_(c) { c = String(c || ''); return c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : c; }
+
+function puxarClientesSupabaseMenu() {
+  if (!chaveSupabase_()) { SpreadsheetApp.getUi().alert('Primeiro use "Ligar o banco de dados" e cole a chave secreta.'); return; }
+  var n = puxarClientesSupabase();
+  SpreadsheetApp.getActive().setActiveSheet(SpreadsheetApp.getActive().getSheetByName(ABA_CADASTRADOS));
+  SpreadsheetApp.getUi().alert('Pronto! ' + n + ' clientes cadastrados na aba "' + ABA_CADASTRADOS + '".');
+}
+
+function puxarClientesSupabase() {
+  var k = chaveSupabase_();
+  if (!k) return 0;
+  var url = SUPABASE_URL + '/rest/v1/clientes?origem=eq.cadastro&order=nome' +
+    '&select=nome,cpf,nascimento,endereco,cep,cidade,telefone,email,aceita_novidades,observacoes,criado_em,atualizado_em,viagens_anteriores(destino,data_viagem,valor)';
+  var resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true, headers: { apikey: k } });
+  if (resp.getResponseCode() !== 200) throw new Error('erro ' + resp.getResponseCode() + ': ' + resp.getContentText().slice(0, 200));
+  var lista = JSON.parse(resp.getContentText()), tz = Session.getScriptTimeZone();
+  var linhas = lista.map(function (c) {
+    var vs = (c.viagens_anteriores || []).slice().sort(function (a, b) { return String(a.data_viagem || '').localeCompare(String(b.data_viagem || '')); });
+    var total = vs.reduce(function (t, v) { return t + (Number(v.valor) || 0); }, 0);
+    var ultima = vs.reduce(function (m, v) { return v.data_viagem && v.data_viagem > m ? v.data_viagem : m; }, '');
+    return [c.nome || '', cpfBR_(c.cpf), dataBR_(c.nascimento), c.endereco || '', c.cep || '', c.cidade || '', c.telefone || '', c.email || '',
+      vs.length, vs.map(function (v) { return v.destino + (v.data_viagem ? ' (' + dataBR_(v.data_viagem) + ')' : ''); }).join('; '),
+      dataBR_(ultima), total || '', c.aceita_novidades ? 'Sim' : 'Não', c.observacoes || '',
+      c.criado_em ? Utilities.formatDate(new Date(c.criado_em), tz, 'dd/MM/yyyy HH:mm') : '',
+      c.atualizado_em ? Utilities.formatDate(new Date(c.atualizado_em), tz, 'dd/MM/yyyy HH:mm') : ''];
+  });
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(ABA_CADASTRADOS);
+  if (!sh) {
+    sh = ss.insertSheet(ABA_CADASTRADOS);
+    sh.getRange(1, 1, 1, CAB_CADASTRADOS.length).setValues([CAB_CADASTRADOS]).setFontWeight('bold').setBackground('#F47B20').setFontColor('#06284D');
+    sh.setFrozenRows(1);
+    sh.setColumnWidths(1, CAB_CADASTRADOS.length, 140);
+    sh.setColumnWidth(4, 260); sh.setColumnWidth(10, 320);
+    sh.getRange(1, 1).setNote('Clientes cadastrados pelos gestores na área da gestão do site (gestao/clientes). ' +
+      'Esta aba é refeita sozinha a cada 10 minutos: para incluir ou corrigir um cliente, use a página, não esta aba.');
+    sh.getRange('B:C').setNumberFormat('@'); sh.getRange('E:E').setNumberFormat('@'); sh.getRange('K:K').setNumberFormat('@');
+    sh.getRange('L:L').setNumberFormat('"R$" #,##0.00');
+  }
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, CAB_CADASTRADOS.length).clearContent();
+  if (linhas.length) sh.getRange(2, 1, linhas.length, CAB_CADASTRADOS.length).setValues(linhas);
+  return linhas.length;
 }

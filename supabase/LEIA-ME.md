@@ -22,6 +22,13 @@ Segurança: nada é público. Só quem está em `gestores` e fez login vê ou al
 3. Na planilha: **Bora Ali › Banco de dados (clientes) › Ligar o banco de dados** e cole a chave.
    Ele copia todas as reservas na hora e liga a cópia automática a cada 10 minutos.
 
+## Clientes cadastrados aparecem na planilha
+
+Todo cliente cadastrado (ou editado) na página da gestão aparece na aba **Clientes cadastrados** da planilha,
+com nome, CPF, nascimento, endereço, CEP, cidade, contato e as viagens feitas. A aba se atualiza junto com a cópia
+das reservas (a cada 10 minutos) ou na hora pelo menu **Bora Ali › Banco de dados (clientes) › Puxar os clientes cadastrados agora**.
+Ela é refeita a cada atualização: para corrigir um cliente, use a página, não a aba.
+
 ## Dar acesso a um gestor
 
 1. No Supabase: **Authentication › Users › Add user › Create new user**, com e-mail e senha, marcando *Auto Confirm User*.
