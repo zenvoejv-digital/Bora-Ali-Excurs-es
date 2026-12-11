@@ -19,3 +19,8 @@
   X-Robots-Tag: noindex
 /vercel.json
   X-Robots-Tag: noindex
+
+# área restrita da gestão: fora do Google
+/gestao/*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

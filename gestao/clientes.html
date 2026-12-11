@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadastro de clientes — gestão | Bora Ali Excursões</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.ico?v=4" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png?v=4">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&amp;family=Inter:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#F4F7FB;font-family:'Inter',system-ui,sans-serif;color:#0F1B2D}
+a{color:#0A4D8C}
+[hidden]{display:none!important}
+.wrap{max-width:1200px;margin:0 auto;padding:clamp(20px,4vw,40px);display:flex;flex-direction:column;gap:20px}
+.topo{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.topo img{height:48px;border-radius:10px}
+h1{font-family:'Poppins',sans-serif;margin:0;font-size:clamp(24px,3.4vw,34px);color:#0A4D8C}
+h2{font-family:'Poppins',sans-serif;margin:0;font-size:19px;color:#0A4D8C}
+.muted{color:#55657A;font-size:14px;line-height:1.5;margin:0}
+.card{background:#FFF;border:1px solid #E4EDF6;border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:999px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;border:none}
+.btn-o{background:#F47B20;color:#06284D}.btn-b{background:#FFF;color:#0A4D8C;border:2px solid #0A4D8C}.btn-s{min-height:36px;padding:6px 12px;font-size:13px}
+.btn:disabled{opacity:.6;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:700;color:#33445A}
+input,textarea{font:inherit;font-size:15px;padding:10px 12px;min-height:44px;border:1.5px solid #CBD8E6;border-radius:10px;background:#FFF;font-weight:400;color:#0F1B2D}
+input:focus,textarea:focus{outline:none;border-color:#0A4D8C;box-shadow:0 0 0 3px rgba(10,77,140,.12)}
+textarea{min-height:70px;resize:vertical}
+.check{flex-direction:row;align-items:center;gap:10px;font-weight:600}
+.check input{min-height:0;width:20px;height:20px}
+.viagem{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end}
+@media(max-width:640px){.viagem{grid-template-columns:1fr 1fr}}
+.acoes{display:flex;gap:10px;flex-wrap:wrap}
+.msg{padding:10px 14px;border-radius:12px;font-size:14px;font-weight:600}
+.msg.ok{background:#E6F4EA;color:#1E5B37}.msg.erro{background:#FDE2D2;color:#9A3412}
+.busca{flex:1 1 280px;font:inherit;font-size:16px;padding:12px 14px;min-height:48px;border:2px solid #F47B20;border-radius:12px;background:#FFF8F0;outline:none}
+.tabela{overflow-x:auto;border:1px solid #E4EDF6;border-radius:12px}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th{padding:10px 12px;text-align:left;font-size:13px;color:#FFF;background:#0A4D8C;white-space:nowrap}
+td{padding:11px 12px;font-size:14px;border-bottom:1px solid #E4EDF6;vertical-align:top}
+tbody tr{cursor:pointer}tbody tr:hover td{background:#F7FAFE}
+.chip{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px}
+.c-cadastro{background:#FFE2C4;color:#7A3608}.c-planilha{background:#E2F1FC;color:#0A4D8C}
+.login{max-width:420px;margin:8vh auto 0}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="topo">
+    <div style="display:flex;align-items:center;gap:14px">
+      <img src="/assets/img/logo-bora-ali.jpg" alt="Bora Ali Excursões">
+      <div><h1>Cadastro de clientes</h1><p class="muted">Área restrita da gestão</p></div>
+    </div>
+    <div id="quem" class="acoes" hidden><span class="muted" id="quemEmail"></span><button class="btn btn-b btn-s" id="sair">Sair</button></div>
+  </div>
+
+  <!-- login -->
+  <section class="card login" id="telaLogin" hidden>
+    <h2>Entrar</h2>
+    <p class="muted">Use o e-mail e a senha de gestor da Bora Ali.</p>
+    <form id="formLogin" class="grid" style="grid-template-columns:1fr">
+      <label>E-mail<input type="email" id="loginEmail" autocomplete="username" required></label>
+      <label>Senha<input type="password" id="loginSenha" autocomplete="current-password" required></label>
+      <button class="btn btn-o" type="submit">Entrar</button>
+    </form>
+    <div id="msgLogin"></div>
+  </section>
+
+  <section class="card" id="semAcesso" hidden>
+    <h2>Sem acesso</h2>
+    <p class="muted">Esta conta entrou, mas ainda não está liberada como gestora. Peça a liberação para a Zenvo.</p>
+  </section>
+
+  <!-- área da gestão -->
+  <div id="telaGestao" hidden style="display:flex;flex-direction:column;gap:20px">
+    <section class="card">
+      <h2 id="tituloForm">Cadastrar cliente antigo</h2>
+      <p class="muted">Clientes que viajaram antes do site. Quem reserva pelo site entra aqui sozinho, a partir da planilha.</p>
+      <form id="formCliente" style="display:flex;flex-direction:column;gap:14px">
+        <div class="grid">
+          <label>Nome completo *<input id="nome" required maxlength="120"></label>
+          <label>CPF<input id="cpf" inputmode="numeric" placeholder="000.000.000-00" maxlength="14"></label>
+          <label>Telefone / WhatsApp<input id="telefone" inputmode="tel" placeholder="(11) 99999-9999"></label>
+          <label>E-mail<input id="email" type="email"></label>
+          <label>Cidade<input id="cidade" placeholder="Salto"></label>
+          <label>Nascimento<input id="nascimento" type="date"></label>
+        </div>
+        <label>Observações<textarea id="observacoes" placeholder="Ex.: prefere viagens de praia, sempre vai com a família"></textarea></label>
+        <label class="check"><input type="checkbox" id="novidades"> Aceita receber novidades pelo WhatsApp</label>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <h2 style="font-size:16px">Viagens que já fez com a agência</h2>
+          <div id="listaViagens" style="display:flex;flex-direction:column;gap:8px"></div>
+          <div><button type="button" class="btn btn-b btn-s" id="addViagem">+ Adicionar viagem</button></div>
+        </div>
+        <div class="acoes">
+          <button class="btn btn-o" type="submit" id="salvar">Salvar cliente</button>
+          <button class="btn btn-b" type="button" id="limpar">Novo cadastro</button>
+        </div>
+        <div id="msgForm"></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="topo"><h2>Clientes (<span id="total">0</span>)</h2>
+        <input class="busca" id="busca" type="search" placeholder="Buscar por nome, CPF ou telefone"></div>
+      <div class="tabela"><table>
+        <thead><tr><th>Nome</th><th>CPF</th><th>Telefone</th><th>Cidade</th><th>Viagens</th><th>Última viagem</th><th>Origem</th></tr></thead>
+        <tbody id="corpo"></tbody>
+      </table></div>
+      <p class="muted">Clique num cliente para ver ou editar.</p>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>
+(function () {
+  // chave pública (publicável): só funciona junto com o login; sem login o banco não mostra nada
+  var sb = supabase.createClient('https://vwndhjoqzecepqbglgbl.supabase.co', 'sb_publishable_bQtQNl7Ay70ktE6NPUPShw__tk0tRj4');
+  var $ = function (id) { return document.getElementById(id); };
+  var clientes = [], editando = null;
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function digitos(s) { return String(s || '').replace(/\D/g, ''); }
+  function fmtCpf(c) { c = digitos(c); return c.length === 11 ? c.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4') : c; }
+  function fmtData(d) { return d ? d.split('-').reverse().join('/') : '—'; }
+  function aviso(el, txt, ok) { $(el).innerHTML = txt ? '<div class="msg ' + (ok ? 'ok' : 'erro') + '">' + esc(txt) + '</div>' : ''; }
+  function cpfValido(c) {
+    c = digitos(c); if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false;
+    for (var t = 9; t < 11; t++) { var s = 0; for (var i = 0; i < t; i++) s += +c[i] * (t + 1 - i); if (((s * 10) % 11) % 10 !== +c[t]) return false; }
+    return true;
+  }
+
+  function mostrar(tela) {
+    ['telaLogin', 'semAcesso', 'telaGestao'].forEach(function (t) { $(t).hidden = t !== tela; });
+    $('quem').hidden = tela === 'telaLogin';
+  }
+
+  async function iniciar() {
+    var s = (await sb.auth.getSession()).data.session;
+    if (!s) return mostrar('telaLogin');
+    $('quemEmail').textContent = s.user.email;
+    var g = await sb.from('gestores').select('user_id').eq('user_id', s.user.id).maybeSingle();
+    if (!g.data) return mostrar('semAcesso');
+    mostrar('telaGestao');
+    carregar();
+  }
+
+  $('formLogin').addEventListener('submit', async function (e) {
+    e.preventDefault(); aviso('msgLogin', '');
+    var r = await sb.auth.signInWithPassword({ email: $('loginEmail').value.trim(), password: $('loginSenha').value });
+    if (r.error) return aviso('msgLogin', 'E-mail ou senha incorretos.');
+    iniciar();
+  });
+  $('sair').addEventListener('click', async function () { await sb.auth.signOut(); mostrar('telaLogin'); });
+
+  async function carregar() {
+    var r = await sb.from('clientes_resumo').select('*').order('nome');
+    if (r.error) return aviso('msgForm', 'Não consegui carregar os clientes: ' + r.error.message);
+    clientes = r.data; desenhar();
+  }
+  function desenhar() {
+    var q = $('busca').value.trim().toLowerCase(), qd = digitos(q);
+    var lista = clientes.filter(function (c) {
+      if (!q) return true;
+      return (c.nome || '').toLowerCase().indexOf(q) >= 0 || (qd && (digitos(c.cpf).indexOf(qd) >= 0 || digitos(c.telefone).indexOf(qd) >= 0));
+    });
+    $('total').textContent = clientes.length;
+    $('corpo').innerHTML = lista.map(function (c) {
+      return '<tr data-id="' + c.id + '"><td><b>' + esc(c.nome) + '</b></td><td>' + esc(fmtCpf(c.cpf)) + '</td><td>' + esc(c.telefone) +
+        '</td><td>' + esc(c.cidade) + '</td><td>' + c.viagens + '</td><td>' + fmtData(c.ultima_viagem) +
+        '</td><td><span class="chip c-' + esc(c.origem) + '">' + (c.origem === 'planilha' ? 'Site' : 'Cadastro') + '</span></td></tr>';
+    }).join('') || '<tr><td colspan="7" class="muted">Nenhum cliente encontrado.</td></tr>';
+  }
+  $('busca').addEventListener('input', desenhar);
+
+  function linhaViagem(v) {
+    v = v || {};
+    var d = document.createElement('div'); d.className = 'viagem';
+    d.innerHTML = '<label>Destino<input class="v-destino" placeholder="Ex.: Aparecida"></label>' +
+      '<label>Data<input class="v-data" type="date"></label>' +
+      '<label>Valor pago<input class="v-valor" inputmode="decimal" placeholder="199,90"></label>' +
+      '<button type="button" class="btn btn-b btn-s v-tirar" aria-label="Remover viagem">Remover</button>';
+    d.querySelector('.v-destino').value = v.destino || '';
+    d.querySelector('.v-data').value = v.data_viagem || '';
+    d.querySelector('.v-valor').value = v.valor != null ? String(v.valor).replace('.', ',') : '';
+    d.querySelector('.v-tirar').onclick = function () { d.remove(); };
+    $('listaViagens').appendChild(d);
+  }
+  $('addViagem').addEventListener('click', function () { linhaViagem(); });
+
+  function limpar() {
+    editando = null; $('formCliente').reset(); $('listaViagens').innerHTML = '';
+    $('tituloForm').textContent = 'Cadastrar cliente antigo'; $('salvar').textContent = 'Salvar cliente';
+  }
+  $('limpar').addEventListener('click', function () { limpar(); aviso('msgForm', ''); });
+
+  $('corpo').addEventListener('click', async function (e) {
+    var tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    var id = +tr.dataset.id;
+    var c = await sb.from('clientes').select('*').eq('id', id).single();
+    var v = await sb.from('viagens_anteriores').select('*').eq('cliente_id', id).order('data_viagem');
+    if (c.error) return aviso('msgForm', c.error.message);
+    limpar(); editando = id; var d = c.data;
+    $('nome').value = d.nome || ''; $('cpf').value = fmtCpf(d.cpf); $('telefone').value = d.telefone || '';
+    $('email').value = d.email || ''; $('cidade').value = d.cidade || ''; $('nascimento').value = d.nascimento || '';
+    $('observacoes').value = d.observacoes || ''; $('novidades').checked = !!d.aceita_novidades;
+    (v.data || []).forEach(linhaViagem);
+    $('tituloForm').textContent = 'Editar: ' + d.nome; $('salvar').textContent = 'Salvar alterações';
+    aviso('msgForm', d.origem === 'planilha' ? 'Este cliente veio das reservas do site. As reservas dele continuam na planilha.' : '', true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  $('formCliente').addEventListener('submit', async function (e) {
+    e.preventDefault(); aviso('msgForm', '');
+    var cpf = digitos($('cpf').value);
+    if (cpf && !cpfValido(cpf)) return aviso('msgForm', 'CPF inválido. Confira os números ou deixe em branco.');
+    var viagens = [].map.call(document.querySelectorAll('#listaViagens .viagem'), function (d) {
+      var val = d.querySelector('.v-valor').value.replace(/\./g, '').replace(',', '.');
+      return { destino: d.querySelector('.v-destino').value.trim(), data_viagem: d.querySelector('.v-data').value || null, valor: val ? parseFloat(val) : null };
+    }).filter(function (v) { return v.destino; });
+    var dados = {
+      nome: $('nome').value.trim(), cpf: cpf || null, telefone: $('telefone').value.trim() || null,
+      email: $('email').value.trim() || null, cidade: $('cidade').value.trim() || null,
+      nascimento: $('nascimento').value || null, observacoes: $('observacoes').value.trim() || null,
+      aceita_novidades: $('novidades').checked
+    };
+    $('salvar').disabled = true;
+    try {
+      var id = editando, r;
+      if (id) r = await sb.from('clientes').update(dados).eq('id', id).select('id').single();
+      else { dados.criado_por = (await sb.auth.getUser()).data.user.id; r = await sb.from('clientes').insert(dados).select('id').single(); }
+      if (r.error) throw r.error;
+      id = r.data.id;
+      var del = await sb.from('viagens_anteriores').delete().eq('cliente_id', id);
+      if (del.error) throw del.error;
+      if (viagens.length) {
+        var ins = await sb.from('viagens_anteriores').insert(viagens.map(function (v) { v.cliente_id = id; return v; }));
+        if (ins.error) throw ins.error;
+      }
+      var nome = dados.nome; limpar(); await carregar();
+      aviso('msgForm', 'Pronto! ' + nome + ' foi salvo.', true);
+    } catch (err) {
+      aviso('msgForm', err.code === '23505' ? 'Já existe um cliente com esse CPF. Busque por ele na lista abaixo.' : 'Não consegui salvar: ' + err.message);
+    } finally { $('salvar').disabled = false; }
+  });
+
+  iniciar();
+})();
+</script>
+</body>
+</html>

@@ -139,6 +139,10 @@ function onOpen() {
       .addItem('Puxar comprovantes da pasta do Drive', 'puxarComprovantesMenu')
       .addItem('Abrir a pasta dos contratos assinados', 'abrirPastaContratos'))
     .addItem('Mensagens pós-viagem (avaliação)', 'mensagensPosViagem')
+    .addSeparator()
+    .addSubMenu(SpreadsheetApp.getUi().createMenu('Banco de dados (clientes)')
+      .addItem('Ligar o banco de dados (1ª vez)', 'configurarSupabase')
+      .addItem('Copiar as reservas agora', 'sincronizarSupabaseMenu'))
     .addToUi();
 }
 
@@ -3033,4 +3037,103 @@ function abrirPainelContratos() {
   var sh = SpreadsheetApp.getActive().getSheetByName(ABA_PAINEL);
   SpreadsheetApp.getActive().setActiveSheet(sh);
   SpreadsheetApp.getActive().toast(n + ' reserva(s). Vermelho = conferir agora · amarelo = contrato ou restante pendente · verde = tudo certo.', 'Bora Ali', 8);
+}
+
+// =====================================================================
+// BANCO DE DADOS (Supabase): cópia das reservas para o cadastro de clientes
+// A planilha continua sendo o sistema do dia a dia. A cada 10 minutos (ou pelo menu)
+// as linhas da aba Reservas são copiadas para o Supabase, onde os gestores também
+// cadastram os clientes antigos (página gestao/clientes.html do site).
+// A chave secreta fica guardada no projeto (Propriedades do script), nunca na planilha nem no site.
+// =====================================================================
+var SUPABASE_URL = 'https://vwndhjoqzecepqbglgbl.supabase.co';
+var SUPABASE_LOTE = 300;
+var SB_CAMPOS = { 'Recebido em': 'recebido_em', 'Código': 'codigo', 'Status': 'status', 'ID viagem': 'viagem_id',
+  'Destino': 'destino', 'Data': 'data_viagem', 'Tipo': 'tipo', 'Nome': 'nome', 'CPF': 'cpf', 'Nascimento': 'nascimento',
+  'Telefone': 'telefone', 'E-mail': 'email', 'Embarque': 'embarque', 'Pagamento': 'pagamento',
+  'Total da reserva': 'total_reserva', 'Valor do passageiro': 'valor_passageiro', 'Aceita novidades': 'aceita_novidades' };
+
+function chaveSupabase_() { return PropertiesService.getScriptProperties().getProperty('SUPABASE_SECRET_KEY') || ''; }
+
+function configurarSupabase() {
+  var ui = SpreadsheetApp.getUi();
+  var r = ui.prompt('Ligar o banco de dados (Supabase)',
+    'Cole a chave secreta do projeto (Supabase › Project Settings › API Keys › Secret keys, começa com sb_secret_).\n' +
+    'Ela fica guardada em segredo no projeto, fora da planilha. Para desligar, deixe em branco.', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  var k = r.getResponseText().trim(), props = PropertiesService.getScriptProperties();
+  if (!k) { props.deleteProperty('SUPABASE_SECRET_KEY'); ui.alert('Banco de dados desligado. A planilha segue funcionando normalmente.'); return; }
+  props.setProperty('SUPABASE_SECRET_KEY', k);
+  var t = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/reservas?select=id&limit=1', { muteHttpExceptions: true, headers: { apikey: k } });
+  if (t.getResponseCode() !== 200) { ui.alert('A chave não funcionou (erro ' + t.getResponseCode() + '). Confira se copiou a chave secreta inteira.'); return; }
+  var res = sincronizarSupabase(true);
+  ScriptApp.getProjectTriggers().forEach(function (tr) { if (tr.getHandlerFunction() === 'sincronizarSupabaseAgendado') ScriptApp.deleteTrigger(tr); });
+  ScriptApp.newTrigger('sincronizarSupabaseAgendado').timeBased().everyMinutes(10).create();
+  ui.alert('Banco de dados ligado! ' + res.enviadas + ' linhas de reserva copiadas agora.\nDaqui pra frente a cópia acontece sozinha a cada 10 minutos.');
+}
+
+function sincronizarSupabaseMenu() {
+  if (!chaveSupabase_()) { SpreadsheetApp.getUi().alert('Primeiro use "Ligar o banco de dados" e cole a chave secreta.'); return; }
+  var res = sincronizarSupabase(false);
+  SpreadsheetApp.getUi().alert(res.erro ? 'Não deu certo: ' + res.erro : 'Pronto! ' + res.enviadas + ' linhas de reserva copiadas para o banco de dados.');
+}
+function sincronizarSupabaseAgendado() { if (chaveSupabase_()) sincronizarSupabase(true); }
+
+function numBR_(v) {
+  if (typeof v === 'number') return v;
+  var s = String(v || '').replace(/[^\d,.\-]/g, '');
+  if (!s) return null;
+  if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+  var n = parseFloat(s);
+  return isNaN(n) ? null : n;
+}
+
+function linhaParaSupabase_(cab, valores, exibidos, ordem) {
+  var o = { ordem: ordem, dados: {} }, tz = Session.getScriptTimeZone();
+  cab.forEach(function (h, i) {
+    if (!h) return;
+    o.dados[h] = exibidos[i];
+    var campo = SB_CAMPOS[h];
+    if (!campo) return;
+    var v = valores[i];
+    if (campo === 'recebido_em') o[campo] = v instanceof Date ? v.toISOString() : null;
+    else if (campo === 'total_reserva' || campo === 'valor_passageiro') o[campo] = numBR_(v);
+    else if (campo === 'aceita_novidades') o[campo] = /^s/i.test(String(v));
+    else if (v instanceof Date) o[campo] = Utilities.formatDate(v, tz, campo === 'data_viagem' ? 'dd/MM' : 'dd/MM/yyyy');
+    else o[campo] = String(v === null || v === undefined ? '' : v).trim() || null;
+  });
+  return o;
+}
+
+function sincronizarSupabase(silencioso) {
+  var k = chaveSupabase_();
+  if (!k) return { enviadas: 0, erro: 'chave não configurada' };
+  var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  if (!sh || sh.getLastRow() < 2) return { enviadas: 0 };
+  var rg = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn());
+  var val = rg.getValues(), exi = rg.getDisplayValues(), cab = exi[0];
+  var iCod = cab.indexOf('Código'), contagem = {}, linhas = [];
+  for (var r = 1; r < val.length; r++) {
+    var cod = String(val[r][iCod] || '').trim();
+    if (!cod) continue;
+    contagem[cod] = (contagem[cod] || 0) + 1;
+    linhas.push(linhaParaSupabase_(cab, val[r], exi[r], contagem[cod]));
+  }
+  var enviadas = 0;
+  for (var i = 0; i < linhas.length; i += SUPABASE_LOTE) {
+    var lote = linhas.slice(i, i + SUPABASE_LOTE);
+    var resp = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/reservas?on_conflict=codigo,ordem', {
+      method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { apikey: k, Prefer: 'resolution=merge-duplicates,return=minimal' },
+      payload: JSON.stringify(lote)
+    });
+    if (resp.getResponseCode() >= 300) {
+      var erro = 'erro ' + resp.getResponseCode() + ': ' + resp.getContentText().slice(0, 300);
+      Logger.log('Supabase: ' + erro);
+      return { enviadas: enviadas, erro: erro };
+    }
+    enviadas += lote.length;
+  }
+  if (!silencioso) SpreadsheetApp.getActive().toast(enviadas + ' linhas copiadas para o banco de dados.', 'Bora Ali', 5);
+  return { enviadas: enviadas };
 }
