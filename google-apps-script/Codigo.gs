@@ -196,13 +196,13 @@ function mostrarTodasReservas() {
   SpreadsheetApp.getActive().toast('Mostrando todas as reservas.', 'Bora Ali', 4);
 }
 // junta os dados pessoais em grupos fechados (botão + no topo para abrir): ficam à vista nome, viagem, pagamento, comprovante e contrato
-var GRUPOS_RESERVAS = [[4, 4], [9, 12], [14, 15], [17, 21], [25, 26], [28, 40], [43, 43]];
+var COLUNAS_FECHADAS = [[4, 4], [9, 12], [14, 15], [17, 21], [25, 26], [28, 40], [43, 43]];
 function organizarColunasReservas_() {
   var r = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
   if (!r) return;
   garantirColunasReservas_();
   // um grupo por faixa (pela letra da coluna); faixa que já tem grupo fica como está
-  GRUPOS_RESERVAS.forEach(function (g) {
+  COLUNAS_FECHADAS.forEach(function (g) {
     if (r.getColumnGroupDepth(g[0]) > 0) return;
     r.getRange(colLetra_(g[0]) + '1:' + colLetra_(g[1]) + '1').shiftColumnGroupDepth(1);
     try { r.getColumnGroup(g[0], 1).collapse(); } catch (e) { /* segue */ }
