@@ -2507,7 +2507,7 @@ function sincronizarComprovantesPasta_() {
     var f = fs.next(), id = f.getId();
     if (jaLigados.indexOf(id) >= 0) continue;            // já está na planilha
     var nomeArq = f.getName(), codigo = '';
-    var m = /BA-?([A-Z0-9]{6})/i.exec(nomeArq);
+    var m = /\bBA[-_ ]?([A-Z0-9]{6})\b/i.exec(nomeArq);
     if (m && porCodigo['BA-' + m[1].toUpperCase()]) codigo = 'BA-' + m[1].toUpperCase();
     if (!codigo) {
       var alvo = normNome_(nomeArq.replace(/\.[a-z0-9]+$/i, '').replace(/comprovante|pix|sinal|contrato/ig, ' '));
