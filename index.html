@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=11">
+<link rel="stylesheet" href="/assets/css/style.css?v=12">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -73,6 +73,7 @@
 <a href="#destinos" style="color: #0F1B2D; text-decoration: none">Destinos</a>
 <a href="#embarques" style="color: #0F1B2D; text-decoration: none">Embarques</a>
 <a href="#como-funciona" style="color: #0F1B2D; text-decoration: none">Como reservar</a>
+<a href="#orcamento" style="color: #0F1B2D; text-decoration: none">Orçamento</a>
 <a href="#contato" style="color: #0F1B2D; text-decoration: none">Contato</a>
 </nav>
 <div class="topo-acoes" style="display: flex; align-items: center; gap: 10px">
@@ -157,6 +158,58 @@ Dúvidas Aqui
 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"></rect><circle cx="12" cy="12" r="4"></circle><circle cx="17.5" cy="6.5" r="0.8"></circle></svg>
 Veja fotos da turma e avaliações no Instagram
 </a>
+</section>
+
+<!-- Pedido de orçamento (vai direto para o CRM) -->
+<section id="orcamento" style="max-width: 1240px; margin: 0 auto; padding: 0 24px 80px; scroll-margin-top: 90px">
+<div style="background: #EEF5FC; border: 1px solid #DCE8F5; border-radius: 28px; padding: clamp(24px, 4vw, 44px); display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 32px; align-items: start">
+<div style="display: flex; flex-direction: column; gap: 14px">
+<span style="color: #B4520A; font-weight: 700; letter-spacing: 1.5px; font-size: 13px">VIAGEM SOB MEDIDA</span>
+<h2 style="font-family: 'Poppins', sans-serif; margin: 0; font-weight: 700; font-size: clamp(28px, 3.4vw, 40px); line-height: 1.1; color: #0A4D8C">Não achou o que procura? Peça um orçamento</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #33445A">Excursão para escola, empresa, igreja ou grupo de amigos, ou um destino que ainda não está na agenda. Conte o que você imagina e a gente monta a viagem.</p>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 15px; color: #33445A">
+<li style="display: flex; gap: 10px; align-items: center"><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: #0A4D8C; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex: none">✓</span>Resposta pelo WhatsApp, sem compromisso</li>
+<li style="display: flex; gap: 10px; align-items: center"><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: #0A4D8C; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex: none">✓</span>Saídas de Salto, Itu, Sorocaba, Indaiatuba e Campinas</li>
+<li style="display: flex; gap: 10px; align-items: center"><span aria-hidden="true" style="width: 22px; height: 22px; border-radius: 50%; background: #0A4D8C; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex: none">✓</span>Ônibus, ingressos e roteiro organizados pela gente</li>
+</ul>
+</div>
+<div style="background: #FFFFFF; border-radius: 22px; padding: clamp(20px, 3vw, 28px); box-shadow: 0 10px 30px rgba(10,77,140,0.08)">
+<form id="orc-form" novalidate style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="orc-nome">Seu nome *</label><input id="orc-nome" class="f-input" type="text" autocomplete="name" maxlength="120" required></div>
+<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="orc-tel">WhatsApp com DDD *</label><input id="orc-tel" class="f-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 90000-0000" required></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="orc-destino">Destino desejado</label><input id="orc-destino" class="f-input" type="text" maxlength="150" placeholder="Ex.: Beto Carrero"></div>
+<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="orc-cidade">Sua cidade</label><input id="orc-cidade" class="f-input" type="text" autocomplete="address-level2" maxlength="100" placeholder="Salto/SP"></div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px">
+<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="orc-data">Data aproximada</label><input id="orc-data" class="f-input" type="date"></div>
+<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="orc-pessoas">Quantas pessoas?</label><input id="orc-pessoas" class="f-input" type="number" inputmode="numeric" min="1" max="999" placeholder="Ex.: 40"></div>
+<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="orc-email">E-mail (opcional)</label><input id="orc-email" class="f-input" type="email" inputmode="email" autocomplete="email" maxlength="255"></div>
+</div>
+<div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="orc-msg">Conte um pouco da viagem</label><textarea id="orc-msg" class="f-input" rows="3" maxlength="2000" placeholder="Ex.: excursão de formatura, com hotel e passeios" style="resize: vertical"></textarea></div>
+<div aria-hidden="true" style="position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden"><label for="orc-website">Deixe em branco</label><input id="orc-website" type="text" name="website" tabindex="-1" autocomplete="off"></div>
+<label for="orc-ok" style="display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.5; color: #33445A; cursor: pointer">
+<input id="orc-ok" type="checkbox" style="width: 22px; height: 22px; margin: 0; flex: none; accent-color: #0A4D8C">
+<span>Autorizo a Bora Ali Excursões a guardar estes dados só para responder a este orçamento. Posso pedir a exclusão quando quiser. *</span>
+</label>
+<label for="orc-news" style="display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.5; color: #33445A; cursor: pointer">
+<input id="orc-news" type="checkbox" style="width: 22px; height: 22px; margin: 0; flex: none; accent-color: #F47B20">
+<span>Quero receber pelo WhatsApp novidades de viagens. <span style="color: #55657A">(opcional)</span></span>
+</label>
+<div id="orc-turnstile"></div>
+<p id="orc-erro" role="alert" hidden style="margin: 0; background: #FFF1E6; border: 1.5px solid #F47B20; color: #7A3608; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 600"></p>
+<button type="submit" class="btn" id="orc-enviar" style="font-family: inherit; border: none; cursor: pointer; background: #F47B20; color: #06284D; font-weight: 800; font-size: 18px; padding: 16px 24px; border-radius: 999px; min-height: 56px">Pedir orçamento</button>
+</form>
+<div id="orc-feito" hidden tabindex="-1" role="status" style="display: flex; flex-direction: column; gap: 14px; align-items: flex-start; outline: none">
+<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 50%; background: #E7F6EC; color: #1F8A4C; display: inline-flex; align-items: center; justify-content: center; font-size: 26px">✓</span>
+<h3 style="font-family: 'Poppins', sans-serif; margin: 0; font-size: 22px; font-weight: 700; color: #0A4D8C">Recebemos, <span id="orc-feito-nome"></span>!</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #33445A">Nossa equipe vai te chamar no WhatsApp em breve com as opções. Se preferir adiantar a conversa, é só tocar abaixo.</p>
+<a id="orc-feito-whats" class="btn" href="https://wa.me/5511974882023" target="_blank" rel="noopener" style="display: inline-flex; align-items: center; gap: 10px; background: #0A4D8C; color: #FFFFFF; font-weight: 700; font-size: 16px; text-decoration: none; padding: 14px 20px; border-radius: 999px; min-height: 48px">Falar agora no WhatsApp</a>
+</div>
+</div>
+</div>
 </section>
 
 <!-- Rodapé -->
@@ -443,5 +496,6 @@ Agendar pelo WhatsApp
 <script src="/assets/js/art.js"></script>
 <script src="/assets/js/autorizacao.js"></script>
 <script src="/assets/js/main.js?v=10"></script>
+<script src="/assets/js/orcamento.js?v=1"></script>
 </body>
 </html>

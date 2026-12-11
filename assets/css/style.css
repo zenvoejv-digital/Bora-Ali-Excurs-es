@@ -495,3 +495,7 @@ html,body{overflow-x:clip}
 .bk-opcao input:checked + .bk-opcao-box { border-color: #F47B20; background: #FFF6EE; }
 .bk-opcao input:checked + .bk-opcao-box::before { border: 6px solid #F47B20; }
 .bk-opcao input:focus-visible + .bk-opcao-box { outline: 3px solid #0A4D8C; outline-offset: 2px; }
+/* pedido de orçamento */
+#orc-form[hidden],#orc-feito[hidden]{display:none !important}
+.f-input[aria-invalid="true"]{border-color:#C0392B;box-shadow:0 0 0 3px rgba(192,57,43,0.12)}
+#orc-turnstile:empty{display:none}
