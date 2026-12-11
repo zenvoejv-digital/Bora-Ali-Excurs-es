@@ -2966,7 +2966,7 @@ function atualizarPainelContratos_() {
     for (var k = 0; k < b.qtd; k++) sh.setRowHeight(b.ini + k, 34);
   });
   if (!blocos.length) sh.getRange(3, 1).setValue('Nenhuma reserva ainda.');
-  sh.setFrozenRows(2); sh.setFrozenColumns(1);
+  sh.setFrozenRows(2);   // sem coluna congelada: os títulos das seções aparecem inteiros
   [96, 210, 170, 112, 210, 130, 74, 170, 360].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   if (sh.getMaxColumns() > nc) sh.hideColumns(nc + 1, sh.getMaxColumns() - nc);
   sh.setHiddenGridlines(true);
