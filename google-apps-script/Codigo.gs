@@ -39,9 +39,15 @@ var CAB_RESERVAS = ['Recebido em', 'Código', 'Status', 'ID viagem', 'Destino', 
   'Contratante é (menor)', 'Responsável (nome)', 'Responsável é', 'Responsável (CPF)', 'Responsável (RG)', 'Responsável (telefone)',
   'Link da autorização', 'Autorização entregue', 'Responsável (nascimento)', 'Responsável (e-mail)',
   'Prazo do sinal', 'Link de pagamento', 'Sinal pago em', 'Confirmação ao cliente', 'Aniversariante do mês',
-  'Contrato', 'Contrato assinado em', 'Contrato (PDF)', 'Comprovante do sinal', 'Pix conferido', 'Quitar até'];
+  'Contrato', 'Contrato assinado em', 'Contrato (PDF)', 'Comprovante do sinal', 'Pix conferido', 'Quitar até', 'Pagar agora'];
 var COL_NIVER = 43;
-var COL_CONTRATO = 44, COL_CT_EM = 45, COL_CT_PDF = 46, COL_COMPROV = 47, COL_CONFERIDO = 48, COL_QUITAR = 49;
+var COL_CONTRATO = 44, COL_CT_EM = 45, COL_CT_PDF = 46, COL_COMPROV = 47, COL_CONFERIDO = 48, COL_QUITAR = 49, COL_PAGAR = 50;
+// PAGAR AGORA: o cliente escolhe no site entre pagar só o sinal (50%) ou o valor total.
+// Quem escolheu "Valor total" e manda o comprovante já fica "Pago" (quitado).
+var PAGAR_SINAL = 'Sinal (50%)', PAGAR_TOTAL = 'Valor total (quitar já)';
+function quitaJa_(l) { return /^Valor total/.test(String(l[COL_PAGAR - 1] || '')); }
+// status certo quando chega o comprovante: quem escolheu pagar tudo fica "Pago"
+function statusPeloComprovante_(l) { return quitaJa_(l) ? 'Pago' : 'Sinal pago'; }
 // QUITAÇÃO: o restante deve ser pago até estes dias ANTES da viagem. Passou sem quitar, a reserva é cancelada sozinha e a vaga volta para o site.
 // (quem reserva já dentro desse prazo tem 2 dias para quitar, sem passar da véspera da viagem)
 var DIAS_ANTES_QUITAR = 10;
@@ -128,6 +134,7 @@ function onOpen() {
       .addItem('Conferir prazos agora', 'conferirPagamentosMenu')
       .addItem('Conferir prazos sozinho a cada 10 minutos', 'ativarConferenciaPagamentos'))
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Contratos')
+      .addItem('Abrir a aba "Contratos e comprovantes" (atualizar)', 'abrirPainelContratos')
       .addItem('Gerar link do contrato (reserva selecionada)', 'linkContratoSelecionado')
       .addItem('Puxar comprovantes da pasta do Drive', 'puxarComprovantesMenu')
       .addItem('Abrir a pasta dos contratos assinados', 'abrirPastaContratos'))
@@ -310,6 +317,7 @@ function doPost(e) {
     var linhaContratante = sh.getLastRow() + 1;
     sh.getRange(linhaContratante, 1, linhas.length, CAB_RESERVAS.length).setValues(linhas);
     sh.getRange(linhaContratante, COL_PRAZO).setNumberFormat('dd/mm/yyyy hh:mm');
+    sh.getRange(linhaContratante, COL_PAGAR).setValue(p.quitar ? PAGAR_TOTAL : PAGAR_SINAL);
     // duas pessoas pegando a última vaga ao mesmo tempo: a reserva entra, mas fica marcada para o gestor ver
     try {
       var lim = null;
@@ -326,7 +334,7 @@ function doPost(e) {
     } catch (errVaga) { /* a reserva já foi gravada */ }
     // link de pagamento do sinal, que vence junto com o prazo
     var linkPag = '';
-    try { linkPag = criarLinkPagamento_(d, Number(p.sinal) || 0, prazo); } catch (errLink) { linkPag = ''; }
+    try { linkPag = criarLinkPagamento_(d, Number(p.quitar ? p.total : p.sinal) || 0, prazo); } catch (errLink) { linkPag = ''; }
     if (linkPag) sh.getRange(linhaContratante, COL_LINKPAG).setValue(linkPag);
     // menores: destaca e gera a autorização em PDF no Drive
     try { prepararMenores_(sh, [d.codigo], false); } catch (errMenor) { /* a reserva já foi gravada; a autorização pode ser gerada pelo menu */ }
@@ -1154,7 +1162,7 @@ function conferirPagamentosMenu() {
     'Prazos vencidos (vaga liberada): ' + (r.vencidos.join(', ') || 'nenhum') + '\n' +
     'Canceladas por falta de quitação: ' + ((r.cancelados || []).join(', ') || 'nenhuma'));
 }
-function conferirPagamentosAgendado() { conferirPagamentos(true); try { desativarViagensPassadas_(false); } catch (e) { /* segue */ } try { atualizarGrupos_(); } catch (e) { /* segue */ } }
+function conferirPagamentosAgendado() { conferirPagamentos(true); try { desativarViagensPassadas_(false); } catch (e) { /* segue */ } try { atualizarGrupos_(); } catch (e) { /* segue */ } try { atualizarPainelContratos_(); } catch (e) { /* segue */ } }
 function ativarConferenciaPagamentos() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'conferirPagamentosAgendado') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('conferirPagamentosAgendado').timeBased().everyMinutes(10).create();
@@ -1206,6 +1214,10 @@ function onEdit(e) {
   var sh = e.range.getSheet();
   if (sh.getName() === ABA_AGENDA || sh.getName() === ABA_RESERVAS) limparCacheAgenda_();
   if (sh.getName() === ABA_AGENDA) { try { aoEditarAgenda_(sh, e.range); } catch (er) { /* segue */ } return; }
+  if (sh.getName() === ABA_PAINEL) { try { aoEditarPainel_(sh, e.range); } catch (er) { SpreadsheetApp.getActive().toast('Não deu para aplicar: ' + er.message, 'Bora Ali', 6); } return; }
+  if (sh.getName() === ABA_RESERVAS && e.range.getColumn() <= COL_PAGAR && e.range.getLastColumn() >= COL_CONTRATO && e.range.getRow() > 1) {
+    try { atualizarPainelContratos_(); } catch (er) { /* segue */ }
+  }
   if (sh.getName() !== ABA_RESERVAS || e.range.getColumn() > 3 || e.range.getLastColumn() < 3) return;
   var r0 = Math.max(2, e.range.getRow()), r1 = e.range.getLastRow();
   if (r1 < 2) return;
@@ -1239,11 +1251,13 @@ function aplicarStatusNaReserva_(sh, codigo, status) {
         var lim = prazoQuitacao_(l[COL_PAGOEM - 1] instanceof Date ? l[COL_PAGOEM - 1] : new Date(), l[5]);
         if (lim) sh.getRange(i + 2, COL_QUITAR).setValue(lim).setNumberFormat('dd/mm/yyyy');
       }
+      if (status === 'Pago') sh.getRange(i + 2, COL_QUITAR).setValue('Quitado');
       if (l[2] === 'Prazo vencido') sh.getRange(i + 2, 24).setValue(String(l[23] || '') + ' [pago depois do prazo: conferir se ainda há vaga]');
     }
   });
   if (pago) confirmarReserva_(sh, codigo, status);
   try { atualizarGrupos_(); } catch (e) { /* a aba de grupos se atualiza na próxima conferência */ }
+  try { atualizarPainelContratos_(); } catch (e) { /* a aba de contratos se atualiza na próxima conferência */ }
 }
 
 // Prepara, na linha do contratante, o link do WhatsApp com a confirmação da reserva para o cliente
@@ -2242,6 +2256,7 @@ function garantirColunasReservas_() {
   sh.getRange(1, COL_CONTRATO).setNote('Contrato digital: o link vai junto com a confirmação no WhatsApp. Muda para "Assinado ✓" quando o cliente assina pelo site.');
   sh.getRange(1, COL_COMPROV).setNote('Comprovante do Pix que o cliente anexou no site. Ao anexar, a reserva vira "Sinal pago" sozinha. Fica amarelo até alguém conferir no app do Bradesco e marcar "Pix conferido".');
   sh.getRange(1, COL_CONFERIDO).setNote('Marque depois de ver no app do Bradesco que o Pix entrou. Se o Pix não entrou, mude o Status para "Cancelada".');
+  sh.getRange(1, COL_PAGAR).setBackground('#0A4D8C').setNote('O que o cliente escolheu pagar agora no site: só o sinal (50%) ou o valor total. Quem escolheu o valor total fica "Pago" quando manda o comprovante.');
   sh.setColumnWidths(COL_CONTRATO, CAB_RESERVAS.length - COL_CONTRATO + 1, 150);
 }
 
@@ -2394,6 +2409,7 @@ function assinarContrato_(x) {
   sh.getRange(d.linha, COL_CONTRATO).setValue('Assinado ✓').setFontColor('#14532D').setFontWeight('bold');
   sh.getRange(d.linha, COL_CT_EM).setValue(agora).setNumberFormat('dd/mm/yyyy hh:mm');
   sh.getRange(d.linha, COL_CT_PDF).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir contrato (PDF)').setLinkUrl(arq.getUrl()).build());
+  try { atualizarPainelContratos_(); } catch (e) { /* atualiza na próxima conferência */ }
   return { ok: true, assinado: Utilities.formatDate(agora, 'America/Sao_Paulo', "dd/MM/yyyy 'às' HH:mm"), html: corpo, hash: hash };
 }
 
@@ -2463,12 +2479,13 @@ function receberComprovante_(x) {
   var status = c[2];
   if (status === 'Aguardando sinal' || status === 'Prazo vencido') {
     var obs = sh.getRange(linha, 24);
-    obs.setValue(String(obs.getValue() || '') + ' [Sinal marcado pelo comprovante enviado no site em ' + quando + ': conferir no Bradesco]');
+    status = statusPeloComprovante_(c);
+    obs.setValue(String(obs.getValue() || '') + ' [' + (status === 'Pago' ? 'Pagamento total' : 'Sinal') + ' marcado pelo comprovante enviado no site em ' + quando + ': conferir no Bradesco]');
     SINAL_PELO_SITE_ = true;
-    try { aplicarStatusNaReserva_(sh, codigo, 'Sinal pago'); } finally { SINAL_PELO_SITE_ = false; }
-    status = 'Sinal pago';
+    try { aplicarStatusNaReserva_(sh, codigo, status); } finally { SINAL_PELO_SITE_ = false; }
   }
   limparCacheAgenda_();
+  try { atualizarPainelContratos_(); } catch (e) { /* atualiza na próxima conferência */ }
   var assinado = sh.getRange(linha, COL_CT_EM).getValue();
   return { ok: true, status: status, contrato: assinado ? '' : linkContrato_(codigo) };
 }
@@ -2527,10 +2544,11 @@ function sincronizarComprovantesPasta_() {
     jaLigados += '\n' + id;
     if (c.l[2] === 'Aguardando sinal' || c.l[2] === 'Prazo vencido') {
       var obs = sh.getRange(c.linha, 24);
-      obs.setValue(String(obs.getValue() || '') + ' [Sinal marcado pelo comprovante colocado na pasta em ' + quando + ': conferir no Bradesco]');
+      var stNovo = statusPeloComprovante_(c.l);
+      obs.setValue(String(obs.getValue() || '') + ' [' + (stNovo === 'Pago' ? 'Pagamento total' : 'Sinal') + ' marcado pelo comprovante colocado na pasta em ' + quando + ': conferir no Bradesco]');
       if (!(sh.getRange(c.linha, COL_PAGOEM).getValue() instanceof Date)) sh.getRange(c.linha, COL_PAGOEM).setValue(f.getDateCreated()).setNumberFormat('dd/mm/yyyy hh:mm');
       SINAL_PELO_SITE_ = true;
-      try { aplicarStatusNaReserva_(sh, codigo, 'Sinal pago'); } finally { SINAL_PELO_SITE_ = false; }
+      try { aplicarStatusNaReserva_(sh, codigo, stNovo); } finally { SINAL_PELO_SITE_ = false; }
     }
     feitos.push(codigo);
   }
@@ -2828,4 +2846,166 @@ function textoQuitacao_(lim, pagoEm, dataViagem) {
   if (!(lim instanceof Date)) return 'Até o dia do embarque.';
   return 'Até ' + Utilities.formatDate(lim, 'America/Sao_Paulo', 'dd/MM/yyyy') + ' (' + DIAS_ANTES_QUITAR + ' dias antes da viagem). ' +
     'Se o restante não for pago até essa data, a reserva é cancelada automaticamente e a vaga é liberada.';
+}
+
+// ======================================================================
+// ABA "CONTRATOS E COMPROVANTES": uma linha por reserva, com tudo de pagamento, comprovante e contrato
+// num lugar só, e a coluna "O que fazer" dizendo o próximo passo. Atualiza sozinha (a cada 10 minutos,
+// quando chega comprovante, quando o cliente assina e quando o Status muda).
+// Dá para mexer aqui mesmo: mudar a Situação e marcar "Pix conferido" (vai para a aba Reservas).
+// ======================================================================
+var ABA_PAINEL = 'Contratos e comprovantes';
+var CAB_PAINEL = ['Reserva', 'Cliente', 'WhatsApp', 'Viagem', 'Pessoas', 'Situação', 'Escolheu pagar', 'Total', 'Já pago', 'Falta pagar',
+  'Quitar até', 'Comprovante', 'Pix conferido', 'Contrato', 'Assinado em', 'Contrato (PDF)', 'Enviar ao cliente', 'O que fazer'];
+var PN = {}; CAB_PAINEL.forEach(function (h, i) { PN[h] = i + 1; });   // nº da coluna pelo nome
+var CORES_PAINEL = { acao: '#FDE2E1', assinar: '#FFF4CC', espera: '#E7EEF6', ok: '#E4F6EA', fora: '#F1F1F1' };
+
+function criarAbaPainel_() {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(ABA_PAINEL);
+  if (sh) return sh;
+  var res = ss.getSheetByName(ABA_RESERVAS);
+  sh = ss.insertSheet(ABA_PAINEL, res ? res.getIndex() : ss.getNumSheets());
+  sh.setTabColor('#7A3608');
+  return sh;
+}
+
+function atualizarPainelContratos_() {
+  var ss = SpreadsheetApp.getActive(), res = ss.getSheetByName(ABA_RESERVAS);
+  if (!res || res.getLastRow() < 2) return 0;
+  var sh = criarAbaPainel_();
+  var n = res.getLastRow() - 1, larg = CAB_RESERVAS.length;
+  var v = res.getRange(2, 1, n, larg).getValues(), dv = res.getRange(2, 1, n, larg).getDisplayValues();
+  var rtCt = res.getRange(2, COL_CONTRATO, n, 1).getRichTextValues(), rtPdf = res.getRange(2, COL_CT_PDF, n, 1).getRichTextValues();
+  var rtCp = res.getRange(2, COL_COMPROV, n, 1).getRichTextValues(), rtCf = res.getRange(2, COL_CONFIRMA, n, 1).getRichTextValues();
+  var pessoas = {}, linhas = [];
+  v.forEach(function (l) { if (l[1] && l[2] !== 'Cancelada') pessoas[l[1]] = (pessoas[l[1]] || 0) + 1; });
+  var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+  v.forEach(function (l, i) {
+    if (!l[1] || !/^Contratante/.test(l[6])) return;
+    var st = l[2], pago = st === 'Sinal pago' || st === 'Pago', fora = st === 'Cancelada' || st === 'Prazo vencido';
+    var total = numero_(l[21]), sinal = numero_(l[22]) || total / 2;
+    var jaPago = st === 'Pago' ? total : st === 'Sinal pago' ? sinal : 0;
+    var urlCp = rtCp[i][0] && rtCp[i][0].getLinkUrl(), urlPdf = rtPdf[i][0] && rtPdf[i][0].getLinkUrl();
+    var urlCt = rtCt[i][0] && rtCt[i][0].getLinkUrl(), urlCf = rtCf[i][0] && rtCf[i][0].getLinkUrl();
+    var assinado = !!l[COL_CT_EM - 1], conferido = l[COL_CONFERIDO - 1] === true;
+    var quitar = l[COL_QUITAR - 1];
+    // o que fazer (do mais urgente para o menos)
+    var fazer = [], tom = 'ok';
+    if (fora) { fazer.push(st === 'Cancelada' ? 'Cancelada: nada a fazer' : 'Prazo do sinal vencido: vaga liberada'); tom = 'fora'; }
+    else if (!pago) { fazer.push('Esperando o cliente pagar ' + (quitaJa_(l) ? 'o valor total' : 'o sinal') + (l[COL_PRAZO - 1] instanceof Date ? ' (até ' + Utilities.formatDate(l[COL_PRAZO - 1], 'America/Sao_Paulo', 'dd/MM HH:mm') + ')' : '')); tom = 'espera'; }
+    else {
+      if (!urlCp) { fazer.push('Falta o comprovante: peça ao cliente ou salve na pasta do Drive'); tom = 'acao'; }
+      else if (!conferido) { fazer.push('Conferir o Pix no Bradesco e marcar ✓'); tom = 'acao'; }
+      if (!assinado) { fazer.push('Contrato não assinado: envie o link pelo "Enviar ao cliente"'); if (tom === 'ok') tom = 'assinar'; }
+      if (st === 'Sinal pago' && quitar instanceof Date) {
+        var dias = Math.round((quitar - hoje) / 86400000);
+        if (dias <= 5) { fazer.push('Cobrar o restante (' + brl_(total - sinal) + ') até ' + Utilities.formatDate(quitar, 'America/Sao_Paulo', 'dd/MM')); if (tom === 'ok') tom = 'assinar'; }
+      }
+      if (!fazer.length) fazer.push('Tudo certo ✓');
+    }
+    var tel = telWa_(l[12]);
+    linhas.push({
+      ordem: { acao: 0, assinar: 1, espera: 2, ok: 3, fora: 4 }[tom], data: dataDaViagem_(l[5]), tom: tom,
+      vals: [l[1], l[7], dv[i][12], l[4] + ' · ' + dv[i][5], pessoas[l[1]] || 1, st,
+        quitaJa_(l) ? 'Valor total' : 'Sinal (50%)', total, jaPago, Math.max(0, total - jaPago),
+        st === 'Pago' ? 'Quitado' : (quitar instanceof Date ? quitar : dv[i][COL_QUITAR - 1]),
+        urlCp ? 'Abrir comprovante' : (pago ? 'Falta' : '—'), conferido,
+        assinado ? 'Assinado ✓' : (pago ? 'Aguardando assinatura' : 'Só depois do pagamento'),
+        l[COL_CT_EM - 1] || '', urlPdf ? 'Abrir contrato (PDF)' : '—',
+        pago && urlCf ? (assinado ? 'Enviar confirmação' : 'Enviar confirmação + contrato') : '—', fazer.join(' · ')],
+      links: { 3: tel ? 'https://wa.me/' + tel : '', 12: urlCp || '', 14: !assinado && pago ? (urlCt || '') : '', 16: urlPdf || '', 17: pago ? (urlCf || '') : '' }
+    });
+  });
+  linhas.sort(function (a, b) { return a.ordem - b.ordem || (a.data || 9e15) - (b.data || 9e15); });
+  // monta a aba
+  sh.clear(); sh.clearConditionalFormatRules();
+  var nc = CAB_PAINEL.length;
+  if (sh.getMaxColumns() < nc) sh.insertColumnsAfter(sh.getMaxColumns(), nc - sh.getMaxColumns());
+  var vermelhos = linhas.filter(function (x) { return x.tom === 'acao'; }).length, amarelos = linhas.filter(function (x) { return x.tom === 'assinar'; }).length;
+  sh.getRange(1, 1).setValue('Contratos e comprovantes  ·  ' + (vermelhos ? vermelhos + ' para conferir agora' : 'nada urgente') + (amarelos ? '  ·  ' + amarelos + ' com contrato ou pagamento pendente' : '') +
+    '  ·  atualizado ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm'));
+  sh.getRange(1, 1, 1, nc).merge().setFontWeight('bold').setFontSize(12).setFontColor('#FFFFFF').setBackground('#06284D').setVerticalAlignment('middle');
+  sh.getRange(1, 1).setNote('Vermelho: conferir agora (comprovante ou Pix).\nAmarelo: falta assinar o contrato ou cobrar o restante.\nAzul: esperando o cliente pagar.\nVerde: tudo certo.\nCinza: cancelada ou vencida.\n\nDá para mudar a "Situação" e marcar "Pix conferido" aqui: a aba Reservas é atualizada junto.');
+  sh.setRowHeight(1, 34);
+  sh.getRange(2, 1, 1, nc).setValues([CAB_PAINEL]).setFontWeight('bold').setFontColor('#FFFFFF').setBackground('#0A4D8C').setWrap(true).setVerticalAlignment('middle');
+  sh.getRange(2, PN['Situação']).setBackground('#7A3608').setNote('Pode mudar aqui: a reserva inteira muda na aba Reservas (Sinal pago e Pago preparam a confirmação e o contrato).');
+  sh.getRange(2, PN['Pix conferido']).setBackground('#7A3608').setNote('Marque depois de ver no app do Bradesco que o Pix entrou.');
+  sh.setFrozenRows(2); sh.setFrozenColumns(2);
+  if (linhas.length) {
+    var r = sh.getRange(3, 1, linhas.length, nc);
+    r.setValues(linhas.map(function (x) { return x.vals; })).setVerticalAlignment('middle').setWrap(false);
+    r.setBackgrounds(linhas.map(function (x) { var c = CORES_PAINEL[x.tom]; return CAB_PAINEL.map(function () { return c; }); }));
+    [3, 12, 14, 16, 17].forEach(function (col) {
+      sh.getRange(3, col, linhas.length, 1).setRichTextValues(linhas.map(function (x) {
+        var t = col === 3 ? String(x.vals[2] || '') : String(x.vals[col - 1]);
+        var b = SpreadsheetApp.newRichTextValue().setText(t || ' ');
+        if (x.links[col] && t) b.setLinkUrl(x.links[col]);
+        return [b.build()];
+      }));
+    });
+    sh.getRange(3, PN['Situação'], linhas.length, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(STATUS, true).build()).setFontWeight('bold');
+    sh.getRange(3, PN['Pix conferido'], linhas.length, 1).insertCheckboxes();
+    sh.getRange(3, PN['Total'], linhas.length, 3).setNumberFormat('"R$" #,##0.00');
+    sh.getRange(3, PN['Quitar até'], linhas.length, 1).setNumberFormat('dd/mm/yyyy');
+    sh.getRange(3, PN['Assinado em'], linhas.length, 1).setNumberFormat('dd/mm/yyyy hh:mm');
+    sh.getRange(3, PN['O que fazer'], linhas.length, 1).setFontWeight('bold').setWrap(true);
+    sh.getRange(3, PN['Contrato'], linhas.length, 1).setFontWeight('bold');
+    sh.getRange(3, 1, linhas.length, 1).setFontWeight('bold');
+    // só "Situação" e "Pix conferido" são para mexer: o resto vem da aba Reservas
+    sh.getRange(3, 1, linhas.length, nc).setBorder(null, null, true, null, null, true, '#C9D8E8', SpreadsheetApp.BorderStyle.SOLID);
+  } else {
+    sh.getRange(3, 1).setValue('Nenhuma reserva ainda.');
+  }
+  var larguras = [92, 190, 120, 170, 64, 110, 96, 92, 92, 92, 90, 130, 72, 170, 120, 140, 190, 380];
+  larguras.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  if (sh.getMaxColumns() > nc) sh.hideColumns(nc + 1, sh.getMaxColumns() - nc);
+  return linhas.length;
+}
+
+// "02/01" ou "30/12 a 01/01" → data da viagem (para ordenar)
+function dataDaViagem_(t) {
+  var m = /(\d{1,2})\/(\d{1,2})/.exec(String(t || ''));
+  if (!m) return null;
+  var hoje = new Date(), d = new Date(hoje.getFullYear(), +m[2] - 1, +m[1]);
+  if (d - hoje < -60 * 86400000) d.setFullYear(d.getFullYear() + 1);
+  return d.getTime();
+}
+
+// mexer na aba: Situação e Pix conferido voltam para a aba Reservas
+function aoEditarPainel_(sh, range) {
+  if (range.getRow() < 3) return;
+  var col = range.getColumn();
+  if (range.getNumColumns() > 1 || (col !== PN['Situação'] && col !== PN['Pix conferido'])) {
+    SpreadsheetApp.getActive().toast('Nesta aba só dá para mudar "Situação" e "Pix conferido". O resto vem da aba Reservas e volta ao normal na próxima atualização.', 'Bora Ali', 7);
+    return;
+  }
+  var res = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  var dados = res.getRange(2, 1, res.getLastRow() - 1, 7).getValues();
+  var vals = sh.getRange(range.getRow(), 1, range.getNumRows(), CAB_PAINEL.length).getValues(), feitos = [];
+  vals.forEach(function (l) {
+    var codigo = l[0];
+    if (!/^BA-/.test(codigo)) return;
+    var linhaC = 0;
+    dados.forEach(function (x, i) { if (!linhaC && x[1] === codigo && /^Contratante/.test(x[6])) linhaC = i + 2; });
+    if (!linhaC) return;
+    if (col === PN['Pix conferido']) {
+      res.getRange(linhaC, COL_CONFERIDO).insertCheckboxes().setValue(l[PN['Pix conferido'] - 1] === true);
+    } else {
+      var st = l[PN['Situação'] - 1];
+      if (STATUS.indexOf(st) < 0) return;
+      res.getRange(linhaC, 3).setValue(st);
+      aplicarStatusNaReserva_(res, codigo, st);
+    }
+    feitos.push(codigo);
+  });
+  limparCacheAgenda_();
+  atualizarPainelContratos_();
+  if (feitos.length) SpreadsheetApp.getActive().toast(feitos.join(', ') + ': atualizado na aba Reservas.', 'Bora Ali', 5);
+}
+
+function abrirPainelContratos() {
+  var n = atualizarPainelContratos_();
+  var sh = SpreadsheetApp.getActive().getSheetByName(ABA_PAINEL);
+  SpreadsheetApp.getActive().setActiveSheet(sh);
+  SpreadsheetApp.getActive().toast(n + ' reserva(s). Vermelho = conferir agora · amarelo = contrato ou restante pendente · verde = tudo certo.', 'Bora Ali', 8);
 }

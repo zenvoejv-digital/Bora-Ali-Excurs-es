@@ -485,3 +485,13 @@ html,body{overflow-x:clip}
 @media (hover:hover) and (prefers-reduced-motion: reduce){
   .card:hover,.card:focus-within,.cards-grade:hover .card:not(:hover){transform:none}
 }
+
+/* escolha: pagar só o sinal ou o valor total */
+.bk-opcao { display: block; cursor: pointer; }
+.bk-opcao input { position: absolute; opacity: 0; pointer-events: none; }
+.bk-opcao-box { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px 14px 46px; border: 2px solid #C9D8E8; border-radius: 14px; background: #FFFFFF; position: relative; font-size: 14px; line-height: 1.45; color: #33445A; transition: border-color .15s, background .15s; }
+.bk-opcao-box strong { color: #0F1B2D; font-size: 15px; }
+.bk-opcao-box::before { content: ''; position: absolute; left: 16px; top: 16px; width: 18px; height: 18px; border-radius: 50%; border: 2px solid #8FA3B8; background: #FFFFFF; box-sizing: border-box; }
+.bk-opcao input:checked + .bk-opcao-box { border-color: #F47B20; background: #FFF6EE; }
+.bk-opcao input:checked + .bk-opcao-box::before { border: 6px solid #F47B20; }
+.bk-opcao input:focus-visible + .bk-opcao-box { outline: 3px solid #0A4D8C; outline-offset: 2px; }

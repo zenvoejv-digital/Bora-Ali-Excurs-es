@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=10">
+<link rel="stylesheet" href="/assets/css/style.css?v=11">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -310,7 +310,7 @@ R. Mal. Deodoro da Fonseca, 1117 - Vila Nova</a>
 <div style="background: #FFF1E6; border: 1.5px solid #F47B20; border-radius: 16px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
 <span style="font-weight: 700; font-size: 15px; color: #7A3608">Condições da reserva</span>
 <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; line-height: 1.5; color: #44403C">
-<li>A reserva é realizada mediante sinal de <strong>50% do valor</strong> (<span id="bk-sinal-terms"></span>).</li>
+<li>A reserva é realizada mediante sinal de <strong>50% do valor</strong> (<span id="bk-sinal-terms"></span>), ou pagando o <strong>valor total</strong> de uma vez, se preferir.</li>
 <li>Menores de 18 anos (inclusive quem faz a reserva) só embarcam com autorização assinada pelo responsável. O site gera a autorização para imprimir depois da reserva.</li>
 <li>Em caso de cancelamento, <strong>não haverá estorno</strong>.</li>
 <li>O pagamento deve ser <strong>concluído antes do passeio</strong>.</li>
@@ -322,8 +322,14 @@ R. Mal. Deodoro da Fonseca, 1117 - Vila Nova</a>
 <div style="background: #EEF5FC; border-radius: 16px; padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
 <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 15px; color: #33445A"><span id="bk-sum-left"></span><span id="bk-pay-label"></span></div>
 <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><span style="font-weight: 700; font-size: 16px; color: #0F1B2D">Total estimado</span><span id="bk-total" style="font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 24px; color: #0A4D8C"></span></div>
-<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 15px; color: #7A3608; font-weight: 700; border-top: 1px dashed #C9D8E8; padding-top: 8px"><span>Sinal para reservar (50%)</span><span id="bk-sinal"></span></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; font-size: 15px; color: #7A3608; font-weight: 700; border-top: 1px dashed #C9D8E8; padding-top: 8px"><span id="bk-agora-label">Pagar agora: sinal (50%)</span><span id="bk-sinal"></span></div>
 </div>
+
+<fieldset class="bk-quanto" style="border: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="font-weight: 700; font-size: 15px; color: #0F1B2D; margin-bottom: 8px; padding: 0">Quanto você quer pagar agora?</legend>
+<label class="bk-opcao"><input type="radio" name="bk-quanto" value="sinal" checked><span class="bk-opcao-box"><strong>Só o sinal (50%) · <span id="bk-opt-sinal"></span></strong><span>Garante a vaga. O restante (<span id="bk-opt-resto"></span>) é pago até <strong>10 dias antes da viagem</strong>.</span></span></label>
+<label class="bk-opcao"><input type="radio" name="bk-quanto" value="total"><span class="bk-opcao-box"><strong>Valor total · <span id="bk-opt-total"></span></strong><span>Já fica tudo pago: nada para lembrar depois.</span></span></label>
+</fieldset>
 
 <div style="display: flex; flex-direction: column; gap: 6px">
 <label for="bk-atendente" style="font-weight: 700; font-size: 14px; color: #0F1B2D">Já está conversando com alguém da Bora Ali no WhatsApp?</label>
@@ -346,7 +352,7 @@ R. Mal. Deodoro da Fonseca, 1117 - Vila Nova</a>
 <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"></path></svg>
 Agendar pelo WhatsApp
 </button>
-<span style="font-size: 13px; color: #55657A; text-align: center">Nenhum pagamento é feito no site. Depois de enviar, você vê o valor do sinal e como pagar.</span>
+<span style="font-size: 13px; color: #55657A; text-align: center">Nenhum pagamento é feito no site. Depois de enviar, você vê o valor a pagar e como pagar.</span>
 </div>
 <div id="bk-done" hidden style="padding: 26px 24px 32px; display: flex; flex-direction: column; gap: 18px">
 <div style="display: flex; align-items: center; gap: 14px">
@@ -375,7 +381,7 @@ Agendar pelo WhatsApp
 </div>
 
 <div id="bk-pix-block" hidden style="background: #EEF5FC; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
-<span style="font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 17px; color: #0A4D8C">Pague o sinal de <span id="bk-done-sinal"></span> por Pix</span>
+<span style="font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 17px; color: #0A4D8C"><span id="bk-pix-o-que">Pague o sinal de</span> <span id="bk-done-sinal"></span> por Pix</span>
 <label class="f-label" for="bk-pix-code" style="margin: 0">Pix copia e cola</label>
 <textarea id="bk-pix-code" class="f-input" rows="3" readonly style="font-family: ui-monospace, monospace; font-size: 13px; resize: none"></textarea>
 <button type="button" id="bk-copy" class="btn" style="font-family: inherit; border: none; cursor: pointer; background: #F47B20; color: #06284D; font-weight: 800; font-size: 16px; padding: 12px 20px; border-radius: 999px; min-height: 48px">Copiar código Pix</button>
@@ -389,14 +395,14 @@ Agendar pelo WhatsApp
 <a id="bk-comprovante" class="btn" href="#" target="_blank" rel="noopener" style="font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 14px; text-decoration: none; background: transparent; color: #0A4D8C; border: 2px solid #25D366; padding: 10px 18px; border-radius: 999px; min-height: 44px">Prefiro enviar o comprovante pelo WhatsApp</a>
 <span id="bk-pix-demo" hidden style="align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: #7A3608; background: #FFE2C4; padding: 4px 10px; border-radius: 999px">DEMONSTRAÇÃO · chave Pix fictícia</span>
 </div>
-<div id="bk-pix-none" hidden style="background: #EEF5FC; border-radius: 18px; padding: 18px; font-size: 15px; line-height: 1.55; color: #33445A">O sinal é de <strong id="bk-done-sinal2"></strong>. A Bora Ali envia os dados para pagamento pelo WhatsApp.</div>
+<div id="bk-pix-none" hidden style="background: #EEF5FC; border-radius: 18px; padding: 18px; font-size: 15px; line-height: 1.55; color: #33445A"><span id="bk-none-o-que">O sinal é de</span> <strong id="bk-done-sinal2"></strong>. A Bora Ali envia os dados para pagamento pelo WhatsApp.</div>
 
 <div style="display: flex; flex-direction: column; gap: 8px">
 <span style="font-weight: 700; font-size: 15px; color: #0F1B2D">Próximos passos</span>
 <ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 1.5; color: #33445A">
-<li>Pague o sinal de 50% pelo Pix (QR Code ou copia e cola) antes do contador zerar. O Pix cai direto na conta da Bora Ali no Bradesco.</li>
+<li id="bk-passo1">Pague o sinal de 50% pelo Pix (QR Code ou copia e cola) antes do contador zerar. O Pix cai direto na conta da Bora Ali no Bradesco.</li>
 <li>Anexe o comprovante aqui mesmo (ou mande no WhatsApp com o código <strong id="bk-code2"></strong>): a reserva é confirmada e você já pode assinar o contrato.</li>
-<li>O restante é pago antes do passeio. O horário de embarque chega pelo WhatsApp.</li>
+<li id="bk-passo3">O restante é pago até 10 dias antes da viagem. O horário de embarque chega pelo WhatsApp.</li>
 </ol>
 </div>
 <div style="display: flex; flex-wrap: wrap; gap: 10px">
@@ -436,6 +442,6 @@ Agendar pelo WhatsApp
 <script src="/assets/js/data.js"></script>
 <script src="/assets/js/art.js"></script>
 <script src="/assets/js/autorizacao.js"></script>
-<script src="/assets/js/main.js?v=8"></script>
+<script src="/assets/js/main.js?v=9"></script>
 </body>
 </html>

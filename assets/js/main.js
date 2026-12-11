@@ -332,6 +332,12 @@
   var booking = $('booking');
   var viagemAtual = null;
   var pax = 1, pagamento = '', parcelas = 1, lastFocus = null;
+  // pagar agora: só o sinal (50%) ou o valor total (já fica quitado)
+  var quitar = false;
+  function valorAgora() { return quitar ? total() : total() / 2; }
+  document.querySelectorAll('input[name="bk-quanto"]').forEach(function (r) {
+    r.addEventListener('change', function () { quitar = this.value === 'total' && this.checked; updateSummary(); });
+  });
   var acomps = [];   // dados de cada acompanhante
 
   // cidades de embarque
@@ -581,7 +587,12 @@
       ? parcelas + 'x de aprox. ' + brl(total() / parcelas)
       : (pagamento ? nomes[pagamento] : 'Escolha o pagamento');
     $('bk-total').textContent = brl(total());
-    $('bk-sinal').textContent = brl(total() / 2);
+    $('bk-sinal').textContent = brl(valorAgora());
+    $('bk-agora-label').textContent = quitar ? 'Pagar agora: valor total' : 'Pagar agora: sinal (50%)';
+    $('bk-opt-sinal').textContent = brl(total() / 2);
+    $('bk-opt-resto').textContent = brl(total() - total() / 2);
+    $('bk-opt-total').textContent = brl(total());
+    document.querySelectorAll('input[name="bk-quanto"]').forEach(function (r) { r.checked = (r.value === 'total') === quitar; });
     $('bk-sinal-terms').textContent = brl(total() / 2);
     renderPays();
     if (pagamento === 'credito') renderParcelas();
@@ -591,7 +602,7 @@
 
   function openBooking(v) {
     viagemAtual = v;
-    pax = 1; pagamento = ''; parcelas = 1; acomps = [];
+    pax = 1; pagamento = ''; parcelas = 1; acomps = []; quitar = false;
     // mantém os dados pessoais já digitados; limpa o resto
     $('bk-obs').value = ''; $('bk-saude').value = '';
     $('bk-form').hidden = false; $('bk-done').hidden = true;
@@ -832,7 +843,8 @@
       return;
     }
 
-    var v = viagemAtual, codigo = gerarCodigo(), sinal = total() / 2;
+    var v = viagemAtual, codigo = gerarCodigo(), sinal = total() / 2, aPagar = valorAgora(), quitou = quitar;
+    var oQue = quitou ? 'o valor total' : 'o sinal';
     var prazoSinal = new Date(Date.now() + PRAZO_SINAL_H * 3600000);
     var nomes = { pix: 'Pix', credito: 'Cartão de crédito', debito: 'Cartão de débito' };
     var pagTxt = pagamento === 'credito'
@@ -884,8 +896,8 @@
     if (f.saude) lines.push('', '*Necessidades / saúde:* ' + f.saude);
     lines.push('', '*PAGAMENTO*',
       'Forma: ' + pagTxt,
-      'Sinal para reservar (50%): ' + brl(sinal),
-      'Prazo para pagar o sinal: ' + ateQuando(prazoSinal) + ' (depois disso a vaga é liberada)',
+      quitou ? 'Vou pagar agora: *valor total ' + brl(aPagar) + '* (já fica quitado)' : 'Vou pagar agora: *sinal de 50% ' + brl(sinal) + '* (o restante até 10 dias antes da viagem)',
+      'Prazo para pagar ' + oQue + ': ' + ateQuando(prazoSinal) + ' (depois disso a vaga é liberada)',
       '',
       '_Reserva realizada mediante sinal de 50% do valor. Em caso de cancelamento, não haverá estorno. Pagamento concluído antes do passeio._');
     if (f.obs) lines.push('', '*Observações:* ' + f.obs);
@@ -914,7 +926,7 @@
             menor: ehMenor(a, v) ? { vinculo: a.vinc, responsavel: precisaResp(a) ? { nome: a.rNome.trim(), papel: a.rVinc, cpf: a.rCpf, rg: a.rRg.trim(), telefone: a.rTel, nascimento: AUT.dataBr(a.rNasc), email: a.rEmail.trim() } : null } : null,
             embarque: a.dif ? a.emb.trim() : f.embarque };
         }),
-        pagamento: { forma: nomes[pagamento], parcelas: pagamento === 'credito' ? parcelas : 1, total: total(), sinal: sinal },
+        pagamento: { forma: nomes[pagamento], parcelas: pagamento === 'credito' ? parcelas : 1, total: total(), sinal: sinal, quitar: quitou, agora: aPagar },
         saude: f.saude, observacoes: f.obs, aceitaNovidades: f.novidades, prazoSinal: prazoSinal.toISOString()
       };
       try {
@@ -965,17 +977,21 @@
     $('bk-reopen').href = link;
     var temPix = !!String(PIX.chave || '').trim();
     $('bk-pix-block').hidden = !temPix; $('bk-pix-none').hidden = temPix;
-    $('bk-done-sinal').textContent = brl(sinal); $('bk-done-sinal2').textContent = brl(sinal);
-    if (temPix) { $('bk-pix-code').value = pixCopiaECola(sinal, codigo); $('bk-pix-key').textContent = chavePixTexto(); }
+    $('bk-done-sinal').textContent = brl(aPagar); $('bk-done-sinal2').textContent = brl(aPagar);
+    $('bk-pix-o-que').textContent = quitou ? 'Pague o valor total de' : 'Pague o sinal de';
+    $('bk-none-o-que').textContent = quitou ? 'O valor total é de' : 'O sinal é de';
+    $('bk-passo1').textContent = (quitou ? 'Pague o valor total' : 'Pague o sinal de 50%') + ' pelo Pix (QR Code ou copia e cola) antes do contador zerar. O Pix cai direto na conta da Bora Ali no Bradesco.';
+    $('bk-passo3').textContent = quitou ? 'Pronto: a viagem fica paga. O horário de embarque chega pelo WhatsApp.' : 'O restante é pago até 10 dias antes da viagem. O horário de embarque chega pelo WhatsApp.';
+    if (temPix) { $('bk-pix-code').value = pixCopiaECola(aPagar, codigo); $('bk-pix-key').textContent = chavePixTexto(); }
     $('bk-copy').textContent = 'Copiar código Pix';
     $('bk-pix-demo').hidden = !DEMO;
-    $('bk-comprovante').href = 'https://wa.me/' + (numero || atendente()) + '?text=' + encodeURIComponent('Olá! Paguei o sinal de ' + brl(sinal) + ' da reserva ' + codigo + ' (' + v.destino + ', ' + v.data + '). Segue o comprovante do Pix.');
+    $('bk-comprovante').href = 'https://wa.me/' + (numero || atendente()) + '?text=' + encodeURIComponent('Olá! Paguei ' + oQue + ' (' + brl(aPagar) + ') da reserva ' + codigo + ' (' + v.destino + ', ' + v.data + '). Segue o comprovante do Pix.');
     zeraAnexo();
     $('bk-form').hidden = true; $('bk-done').hidden = false;
     booking.querySelector('[role="dialog"]').scrollTop = 0;
     $('bk-done-title').focus();
-    iniciaSinal({ codigo: codigo, destino: v.destino, sinal: sinal, prazo: prazoSinal, link: DEMO ? '#demo' : '', status: 'Aguardando sinal' });
-    guardaNoCarrinho({ codigo: codigo, destino: v.destino, data: v.data, dia: v.dia, pax: pax, total: total(), sinal: sinal,
+    iniciaSinal({ codigo: codigo, destino: v.destino, sinal: aPagar, quitar: quitou, prazo: prazoSinal, link: DEMO ? '#demo' : '', status: 'Aguardando sinal' });
+    guardaNoCarrinho({ codigo: codigo, destino: v.destino, data: v.data, dia: v.dia, pax: pax, total: total(), sinal: sinal, agora: aPagar, quitar: quitou,
       forma: nomes[pagamento] + (pagamento === 'credito' ? ' ' + parcelas + 'x' : ''), prazo: prazoSinal.toISOString(), link: DEMO ? '' : '',
       status: 'Aguardando sinal', wa: numero, nome: String(f.nome || '').trim().split(/\s+/)[0], criadaEm: new Date().toISOString() });
   });
@@ -1072,7 +1088,7 @@
   function guardaPendente(st) {
     try {
       if (!st || st.status !== 'Aguardando sinal' || DEMO) localStorage.removeItem('boraSinalPendente');
-      else localStorage.setItem('boraSinalPendente', JSON.stringify({ codigo: st.codigo, destino: st.destino, sinal: st.sinal, prazo: st.prazo.toISOString(), link: st.link }));
+      else localStorage.setItem('boraSinalPendente', JSON.stringify({ codigo: st.codigo, destino: st.destino, sinal: st.sinal, quitar: !!st.quitar, prazo: st.prazo.toISOString(), link: st.link }));
     } catch (e) { /* sem armazenamento: só não aparece o aviso ao voltar */ }
   }
   function statusDemo(codigo) {
@@ -1093,13 +1109,13 @@
     var pago = st.status === 'Sinal pago' || st.status === 'Pago';
     var vencido = !pago && (st.status === 'Prazo vencido' || st.status === 'Cancelada' || resta <= 0);
     box.style.background = pago ? '#1E5B37' : vencido ? '#7A3608' : '#06284D';
-    $('bk-sinal-titulo').textContent = pago ? 'Reserva confirmada!' : vencido ? 'Prazo do sinal encerrado' : 'Pague o sinal de ' + brl(st.sinal) + ' para garantir a sua vaga';
+    $('bk-sinal-titulo').textContent = pago ? (st.status === 'Pago' ? 'Reserva confirmada e paga!' : 'Reserva confirmada!') : vencido ? 'Prazo para pagar encerrado' : 'Pague ' + (st.quitar ? 'o valor total de ' : 'o sinal de ') + brl(st.sinal) + ' para garantir a sua vaga';
     $('bk-cont').textContent = pago ? (st.status === 'Pago' ? 'Tudo pago ✓' : 'Sinal pago ✓') : contador(resta);
     $('bk-cont-ate').textContent = pago || vencido ? '' : 'restam · ' + ateQuando(st.prazo);
     var temLink = !!st.link && !pago && !vencido;
     $('bk-paylink').hidden = !temLink;
     $('bk-paylink').href = st.link && st.link !== '#demo' ? st.link : '#';
-    $('bk-paylink').textContent = 'Pagar o sinal de ' + brl(st.sinal) + ' pelo link' + (st.link === '#demo' ? ' (demonstração)' : '');
+    $('bk-paylink').textContent = 'Pagar ' + (st.quitar ? 'o valor total de ' : 'o sinal de ') + brl(st.sinal) + ' pelo link' + (st.link === '#demo' ? ' (demonstração)' : '');
     $('bk-demo-pagar').hidden = !DEMO || pago || vencido;
     $('bk-sinal-status').textContent = pago
       ? 'Recebemos o seu comprovante e a sua vaga está garantida. A Bora Ali confere o Pix e manda a confirmação no WhatsApp.'
@@ -1150,13 +1166,13 @@
     var p = null;
     try { p = JSON.parse(localStorage.getItem('boraSinalPendente') || 'null'); } catch (e) {}
     if (!p || DEMO) return;
-    var st = { codigo: p.codigo, destino: p.destino, sinal: p.sinal, prazo: new Date(p.prazo), link: p.link, status: 'Aguardando sinal' };
+    var st = { codigo: p.codigo, destino: p.destino, sinal: p.sinal, quitar: !!p.quitar, prazo: new Date(p.prazo), link: p.link, status: 'Aguardando sinal' };
     if (!(st.prazo - Date.now() > 0)) { guardaPendente(null); return; }
     var ban = $('sinal-banner'), t;
     function pinta() {
       var resta = st.prazo - Date.now();
       if (resta <= 0 || st.status !== 'Aguardando sinal') { ban.hidden = true; clearInterval(t); guardaPendente(null); return; }
-      $('sinal-banner-txt').textContent = 'Reserva ' + st.codigo + ' (' + st.destino + '): faltam ' + contador(resta) + ' para pagar o sinal de ' + brl(st.sinal) + '.';
+      $('sinal-banner-txt').textContent = 'Reserva ' + st.codigo + ' (' + st.destino + '): faltam ' + contador(resta) + ' para pagar ' + (st.quitar ? 'o valor total de ' : 'o sinal de ') + brl(st.sinal) + '.';
       $('sinal-banner-pagar').hidden = !st.link;
       if (st.link) $('sinal-banner-pagar').href = st.link;
     }
@@ -1211,10 +1227,11 @@
       var sit = situacao(r), prazo = new Date(r.prazo);
       var acoes = '';
       if (sit === 'aguardando') {
-        if (r.link) acoes += '<a class="car-btn principal" href="' + esc(r.link) + '" target="_blank" rel="noopener">Pagar o sinal pelo link</a>';
-        if (temPix) acoes += '<button type="button" class="car-btn' + (r.link ? '' : ' principal') + '" data-car-pix="' + i + '">Copiar Pix do sinal (' + brl(r.sinal) + ')</button>';
+        var oq = r.quitar ? 'do valor total' : 'do sinal';
+        if (r.link) acoes += '<a class="car-btn principal" href="' + esc(r.link) + '" target="_blank" rel="noopener">Pagar pelo link</a>';
+        if (temPix) acoes += '<button type="button" class="car-btn' + (r.link ? '' : ' principal') + '" data-car-pix="' + i + '">Copiar Pix ' + oq + ' (' + brl(r.agora || r.sinal) + ')</button>';
         if (r.k || DEMO) acoes += '<button type="button" class="car-btn principal" data-car-anexo="' + i + '">Já paguei: anexar comprovante</button>';
-        acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! Paguei o sinal da reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + '). Segue o comprovante.')) + '" target="_blank" rel="noopener">' + (r.k || DEMO ? 'Enviar pelo WhatsApp' : 'Já paguei: enviar comprovante') + '</a>';
+        acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! Paguei ' + (r.quitar ? 'o valor total' : 'o sinal') + ' da reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + '). Segue o comprovante.')) + '" target="_blank" rel="noopener">' + (r.k || DEMO ? 'Enviar pelo WhatsApp' : 'Já paguei: enviar comprovante') + '</a>';
       } else if (sit === 'vencido') {
         if (r.k || DEMO) acoes += '<button type="button" class="car-btn" data-car-anexo="' + i + '">Já paguei: anexar comprovante</button>';
         acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! O prazo do sinal da reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + ') encerrou. Ainda tem vaga?')) + '" target="_blank" rel="noopener">Falar com a Bora Ali</a>' +
@@ -1227,7 +1244,7 @@
         acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! Tenho a reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + '). Gostaria de falar sobre ela.')) + '" target="_blank" rel="noopener">Falar sobre a reserva</a>';
       }
       var aviso = sit === 'aguardando'
-        ? '<p class="car-prazo"><span>Pague o sinal ' + ateQuando(prazo) + '</span><strong data-car-cont="' + i + '">' + contador(prazo - Date.now()) + '</strong></p>'
+        ? '<p class="car-prazo"><span>Pague ' + (r.quitar ? 'o valor total ' : 'o sinal ') + ateQuando(prazo) + '</span><strong data-car-cont="' + i + '">' + contador(prazo - Date.now()) + '</strong></p>'
         : sit === 'sinal' || sit === 'pago' ? '<p class="car-ok">' + (sit === 'pago' ? 'Tudo pago. Boa viagem!' : 'Recebemos o sinal: a sua vaga está garantida. O restante é pago antes do passeio.') + '</p>'
         : sit === 'vencido' ? '<p class="car-alerta">O prazo do sinal acabou e a vaga pode ter sido liberada. Se você já pagou, mande o comprovante.</p>' : '';
       return '<article class="car-item' + (i === 0 ? ' ultima' : '') + '">' +
@@ -1235,7 +1252,7 @@
         '<div class="car-linha"><span class="car-sit ' + sit + '">' + ROTULO_SIT[sit] + '</span><span class="car-cod">' + esc(r.codigo) + '</span></div>' +
         '<h3>' + esc(r.destino) + '</h3>' +
         '<p class="car-meta">' + esc([r.data, r.dia].filter(Boolean).join(' · ')) + ' · ' + (r.pax === 1 ? '1 passageiro' : r.pax + ' passageiros') + (r.nome ? ' · ' + esc(r.nome) : '') + '</p>' +
-        '<div class="car-valores"><span>Total <strong>' + brl(r.total) + '</strong></span><span>Sinal <strong>' + brl(r.sinal) + '</strong></span>' + (r.forma ? '<span>' + esc(r.forma) + '</span>' : '') + '</div>' +
+        '<div class="car-valores"><span>Total <strong>' + brl(r.total) + '</strong></span>' + (r.quitar ? '<span>Pagamento <strong>valor total</strong></span>' : '<span>Sinal <strong>' + brl(r.sinal) + '</strong></span>') + (r.forma ? '<span>' + esc(r.forma) + '</span>' : '') + '</div>' +
         aviso + '<div class="car-acoes">' + acoes + '</div><span class="car-copiado" data-car-copiado="' + i + '" aria-live="polite"></span></article>';
     }).join('');
   }
@@ -1280,7 +1297,7 @@
     var px = e.target.closest('[data-car-pix]');
     if (px) {
       var r = lerCarrinho()[+px.getAttribute('data-car-pix')]; if (!r) return;
-      var cod = pixCopiaECola(r.sinal, r.codigo), aviso = carrinho.querySelector('[data-car-copiado="' + px.getAttribute('data-car-pix') + '"]');
+      var cod = pixCopiaECola(r.agora || r.sinal, r.codigo), aviso = carrinho.querySelector('[data-car-copiado="' + px.getAttribute('data-car-pix') + '"]');
       var ok = function () { aviso.textContent = 'Pix copia e cola copiado! No app do banco, escolha Pix › Copia e cola. Depois mande o comprovante.'; };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cod).then(ok, function () { aviso.textContent = cod; });
       else aviso.textContent = cod;

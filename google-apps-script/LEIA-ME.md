@@ -173,6 +173,18 @@ Na aba **Agenda**, as viagens ficam agrupadas por categoria, cada grupo com uma 
 - Para reorganizar tudo de uma vez: **Bora Ali › Agenda do site › Organizar a Agenda por categoria**.
 - Não escreva nas faixas coloridas: elas são refeitas a cada organização e o site as ignora.
 
+## Aba "Contratos e comprovantes" (o painel do dia a dia)
+
+- Uma linha por reserva com: situação, o que o cliente escolheu pagar (sinal ou valor total), quanto já pagou e quanto falta, prazo para quitar, comprovante, Pix conferido, contrato (assinado ou não), PDF assinado e o link para enviar ao cliente.
+- A coluna **O que fazer** diz o próximo passo. Cores: **vermelho** = conferir agora (comprovante ou Pix) · **amarelo** = contrato sem assinar ou restante para cobrar · **azul** = esperando o cliente pagar · **verde** = tudo certo · **cinza** = cancelada ou vencida.
+- Dá para mexer nela: mude a **Situação** ou marque **Pix conferido** e a aba Reservas é atualizada junto. O resto vem da aba Reservas.
+- Atualiza sozinha a cada 10 minutos, quando chega comprovante, quando o cliente assina e quando o status muda. Menu: **Bora Ali › Contratos › Abrir a aba "Contratos e comprovantes"**.
+
+## Pagar só o sinal ou o valor total
+
+- No site, o cliente escolhe **"Só o sinal (50%)"** ou **"Valor total"**. A escolha vai para a coluna **Pagar agora** da aba Reservas.
+- Quem escolheu o valor total e manda o comprovante fica **Pago** (quitado) direto; quem escolheu o sinal fica **Sinal pago** e tem até 10 dias antes da viagem para quitar.
+
 ## Comprovantes colocados na pasta do Drive (automático)
 
 - Salve o comprovante na pasta **Bora Ali - Comprovantes de Pix** com o **código da reserva** no nome (ex.: `BA-LJQN5S.pdf`) ou o **nome do contratante** (ex.: `Mayara Verdan Angelo.jpg`).
