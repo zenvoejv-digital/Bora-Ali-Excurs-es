@@ -2901,8 +2901,9 @@ function atualizarPainelContratos_() {
         var dias = Math.round((quitar - hoje) / 86400000);
         if (dias <= 5) { fazer.push('Cobrar o restante (' + brl_(total - sinal) + ') até ' + Utilities.formatDate(quitar, 'America/Sao_Paulo', 'dd/MM')); if (tom === 'ok') tom = 'assinar'; }
       }
-      if (!fazer.length) fazer.push('Tudo certo ✓');
     }
+    if (!fora && !telBom_(l[12])) { fazer.push('Telefone parece errado: corrija na aba Reservas'); if (tom === 'ok') tom = 'assinar'; }
+    if (!fazer.length) fazer.push('Tudo certo ✓');
     var tel = telWa_(l[12]);
     linhas.push({
       ordem: { acao: 0, assinar: 1, espera: 2, ok: 3, fora: 4 }[tom], data: dataDaViagem_(l[5]), tom: tom,
@@ -2964,6 +2965,12 @@ function atualizarPainelContratos_() {
   return linhas.length;
 }
 
+// celular com DDD: 11 números com 9 na frente (ou fixo com 10); aceita o +55 na frente
+function telBom_(t) {
+  var d = String(t || '').replace(/\D/g, '');
+  if (d.length >= 12 && d.indexOf('55') === 0) d = d.slice(2);
+  return (d.length === 11 && d.charAt(2) === '9' && +d.slice(0, 2) >= 11) || (d.length === 10 && +d.slice(0, 2) >= 11);
+}
 // "02/01" ou "30/12 a 01/01" → data da viagem (para ordenar)
 function dataDaViagem_(t) {
   var m = /(\d{1,2})\/(\d{1,2})/.exec(String(t || ''));
