@@ -50,7 +50,7 @@
 
   var $ = function (id) { return document.getElementById(id); };
   var btn = $('orc-enviar'), erroBox = $('orc-erro'), feito = $('orc-feito');
-  var widgetId = null, token = '';
+  var widgetId = null, token = '', turnstileFalhou = false;
 
   // ---------- Turnstile, carregado quando o formulário chega perto da tela ----------
   window.boraOrcTurnstile = function () {
@@ -59,9 +59,10 @@
       sitekey: TURNSTILE_SITE_KEY,
       language: 'pt-br',
       appearance: 'interaction-only',
-      callback: function (t) { token = t; },
+      theme: 'light',
+      callback: function (t) { token = t; turnstileFalhou = false; if (!erroBox.hidden && /robô/.test(erroBox.textContent)) limparErros(); },
       'expired-callback': function () { token = ''; },
-      'error-callback': function () { token = ''; }
+      'error-callback': function () { token = ''; turnstileFalhou = true; return true; }
     });
   };
   function carregarTurnstile() {
@@ -125,11 +126,8 @@
   var NOMES = { nome: 'nome', telefone: 'WhatsApp', email: 'e-mail', cidade: 'cidade', destino: 'destino',
     data_viagem: 'data', num_pessoas: 'número de pessoas', mensagem: 'mensagem' };
 
-  form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    limparErros();
-
-    var d = {
+  function lerDados() {
+    return {
       nome: $('orc-nome').value.trim(),
       telefone: $('orc-tel').value.trim(),
       email: $('orc-email').value.trim(),
@@ -143,6 +141,12 @@
       website: $('orc-website').value,
       pagina: location.pathname
     };
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    limparErros();
+    var d = lerDados();
 
     var faltando = [];
     if (d.nome.length < 2) faltando.push('nome');
@@ -153,10 +157,20 @@
       mostrarErro('Preencha seu nome e um WhatsApp com DDD.');
       return;
     }
+    if (d.data_viagem && d.data_viagem < $('orc-data').min) {
+      $('orc-data').setAttribute('aria-invalid', 'true'); $('orc-data').focus();
+      mostrarErro('A data da viagem precisa ser de hoje em diante.');
+      return;
+    }
     if (!d.consentimento_lgpd) { $('orc-ok').focus(); mostrarErro('Para enviar, marque que autoriza o uso dos dados para o orçamento.'); return; }
     if (!token) {
-      carregarTurnstile();
-      mostrarErro('Aguarde um instante: estamos confirmando que você não é um robô. Depois toque em enviar de novo.');
+      if (turnstileFalhou || !window.turnstile) {
+        mostrarErro('Não conseguimos confirmar o envio por aqui. Mande pelo WhatsApp que a gente responde:', d);
+        if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId);
+      } else {
+        carregarTurnstile();
+        mostrarErro('Aguarde um instante: estamos confirmando que você não é um robô. Depois toque em enviar de novo.');
+      }
       return;
     }
 
