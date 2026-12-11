@@ -1249,7 +1249,7 @@
         : sit === 'vencido' ? '<p class="car-alerta">O prazo do sinal acabou e a vaga pode ter sido liberada. Se você já pagou, mande o comprovante.</p>' : '';
       return '<article class="car-item' + (i === 0 ? ' ultima' : '') + '">' +
         (i === 0 ? '<span class="car-ultima">Última reserva</span>' : '') +
-        '<div class="car-linha"><span class="car-sit ' + sit + '">' + ROTULO_SIT[sit] + '</span><span class="car-cod">' + esc(r.codigo) + '</span></div>' +
+        '<div class="car-linha"><span class="car-sit ' + sit + '">' + (sit === 'aguardando' && r.quitar ? 'Aguardando pagamento' : ROTULO_SIT[sit]) + '</span><span class="car-cod">' + esc(r.codigo) + '</span></div>' +
         '<h3>' + esc(r.destino) + '</h3>' +
         '<p class="car-meta">' + esc([r.data, r.dia].filter(Boolean).join(' · ')) + ' · ' + (r.pax === 1 ? '1 passageiro' : r.pax + ' passageiros') + (r.nome ? ' · ' + esc(r.nome) : '') + '</p>' +
         '<div class="car-valores"><span>Total <strong>' + brl(r.total) + '</strong></span>' + (r.quitar ? '<span>Pagamento <strong>valor total</strong></span>' : '<span>Sinal <strong>' + brl(r.sinal) + '</strong></span>') + (r.forma ? '<span>' + esc(r.forma) + '</span>' : '') + '</div>' +
