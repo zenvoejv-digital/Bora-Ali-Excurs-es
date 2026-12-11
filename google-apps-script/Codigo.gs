@@ -2918,13 +2918,15 @@ function atualizarPainelContratos_() {
   });
   linhas.sort(function (a, b) { return a.ordem - b.ordem || (a.data || 9e15) - (b.data || 9e15); });
   // monta a aba
+  sh.setFrozenRows(0); sh.setFrozenColumns(0);
+  sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).breakApart();
   sh.clear(); sh.clearConditionalFormatRules();
   var nc = CAB_PAINEL.length;
   if (sh.getMaxColumns() < nc) sh.insertColumnsAfter(sh.getMaxColumns(), nc - sh.getMaxColumns());
   var vermelhos = linhas.filter(function (x) { return x.tom === 'acao'; }).length, amarelos = linhas.filter(function (x) { return x.tom === 'assinar'; }).length;
   sh.getRange(1, 1).setValue('Contratos e comprovantes  ·  ' + (vermelhos ? vermelhos + ' para conferir agora' : 'nada urgente') + (amarelos ? '  ·  ' + amarelos + ' com contrato ou pagamento pendente' : '') +
     '  ·  atualizado ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm'));
-  sh.getRange(1, 1, 1, nc).merge().setFontWeight('bold').setFontSize(12).setFontColor('#FFFFFF').setBackground('#06284D').setVerticalAlignment('middle');
+  sh.getRange(1, 1, 1, nc).setFontWeight('bold').setFontSize(12).setFontColor('#FFFFFF').setBackground('#06284D').setVerticalAlignment('middle');
   sh.getRange(1, 1).setNote('Vermelho: conferir agora (comprovante ou Pix).\nAmarelo: falta assinar o contrato ou cobrar o restante.\nAzul: esperando o cliente pagar.\nVerde: tudo certo.\nCinza: cancelada ou vencida.\n\nDá para mudar a "Situação" e marcar "Pix conferido" aqui: a aba Reservas é atualizada junto.');
   sh.setRowHeight(1, 34);
   sh.getRange(2, 1, 1, nc).setValues([CAB_PAINEL]).setFontWeight('bold').setFontColor('#FFFFFF').setBackground('#0A4D8C').setWrap(true).setVerticalAlignment('middle');
