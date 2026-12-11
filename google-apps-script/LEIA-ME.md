@@ -173,6 +173,13 @@ Na aba **Agenda**, as viagens ficam agrupadas por categoria, cada grupo com uma 
 - Para reorganizar tudo de uma vez: **Bora Ali › Agenda do site › Organizar a Agenda por categoria**.
 - Não escreva nas faixas coloridas: elas são refeitas a cada organização e o site as ignora.
 
+## Comprovantes colocados na pasta do Drive (automático)
+
+- Salve o comprovante na pasta **Bora Ali - Comprovantes de Pix** com o **código da reserva** no nome (ex.: `BA-LJQN5S.pdf`) ou o **nome do contratante** (ex.: `Mayara Verdan Angelo.jpg`).
+- A cada 10 minutos (ou no menu **Bora Ali › Contratos › Puxar comprovantes da pasta do Drive**) a planilha renomeia o arquivo no padrão, põe **"Abrir comprovante"** na linha do contratante **e dos acompanhantes**, e deixa a caixa **Pix conferido** para você marcar.
+- Se a reserva ainda estava "Aguardando sinal" ou "Prazo vencido", ela vira **Sinal pago** e a confirmação com o link do contrato fica pronta na coluna "Confirmação ao cliente".
+- **Contrato só com sinal pago:** reserva que não está "Sinal pago" ou "Pago" e ainda não assinou não fica com "Aguardando assinatura", e a página do contrato não abre para ela.
+
 ## Grupos de WhatsApp por viagem (aba "Grupos WhatsApp")
 
 A aba **Grupos WhatsApp** junta os passageiros **confirmados** (Sinal pago ou Pago) de cada viagem, separados por destino e data, para o gestor montar os grupos no WhatsApp. Ela se atualiza **sozinha**:

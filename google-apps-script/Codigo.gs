@@ -129,6 +129,7 @@ function onOpen() {
       .addItem('Conferir prazos sozinho a cada 10 minutos', 'ativarConferenciaPagamentos'))
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Contratos')
       .addItem('Gerar link do contrato (reserva selecionada)', 'linkContratoSelecionado')
+      .addItem('Puxar comprovantes da pasta do Drive', 'puxarComprovantesMenu')
       .addItem('Abrir a pasta dos contratos assinados', 'abrirPastaContratos'))
     .addItem('Mensagens pós-viagem (avaliação)', 'mensagensPosViagem')
     .addToUi();
@@ -1070,6 +1071,7 @@ function conferirPagamentos(silencioso) {
   // QUITAÇÃO: só pagou o sinal e passou do prazo de quitação → cancela e libera a vaga
   res.cancelados = [];
   try { garantirColunasReservas_(); migrarPrazosQuitacao_(sh); res.cancelados = cancelarNaoQuitadas_(sh, agora); } catch (e) { /* tenta de novo na próxima conferência */ }
+  try { res.comprovantes = sincronizarComprovantesPasta_(); comprovanteNosAcompanhantes_(sh); contratosSoComSinal_(sh); } catch (e) { Logger.log('comprovantes: ' + e); }
   if (res.vencidos.length || res.pagos.length || res.cancelados.length) limparCacheAgenda_();
   return res;
 }
@@ -2456,13 +2458,8 @@ function receberComprovante_(x) {
   var pasta = pastas.hasNext() ? pastas.next() : DriveApp.createFolder(PASTA_COMPROVANTES);
   var nome = 'Comprovante ' + codigo + ' - ' + String(c[7]).trim() + ' - ' + Utilities.formatDate(agora, 'America/Sao_Paulo', 'yyyy-MM-dd HH.mm') + '.' + TIPOS_COMPROVANTE_[m[1]];
   var arq = pasta.createFile(Utilities.newBlob(Utilities.base64Decode(m[2]), m[1], nome));
-  // mais de um comprovante: guarda todos e mostra o último
-  var cel = sh.getRange(linha, COL_COMPROV), notaAnt = String(cel.getNote() || '');
-  cel.setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir comprovante').setLinkUrl(arq.getUrl()).build())
-    .setFontWeight('bold')
-    .setNote('Enviado pelo cliente no site em ' + quando + ': ' + arq.getUrl() + (notaAnt ? '\n' + notaAnt : '') );
-  var conf = sh.getRange(linha, COL_CONFERIDO);
-  if (conf.getValue() !== true) { conf.insertCheckboxes().setValue(false); }
+  // mais de um comprovante: guarda todos e mostra o último (no contratante e nos acompanhantes)
+  ligarComprovante_(sh, dados, codigo, arq.getUrl(), 'Enviado pelo cliente no site em ' + quando + ': ' + arq.getUrl());
   var status = c[2];
   if (status === 'Aguardando sinal' || status === 'Prazo vencido') {
     var obs = sh.getRange(linha, 24);
@@ -2474,6 +2471,114 @@ function receberComprovante_(x) {
   limparCacheAgenda_();
   var assinado = sh.getRange(linha, COL_CT_EM).getValue();
   return { ok: true, status: status, contrato: assinado ? '' : linkContrato_(codigo) };
+}
+
+// ======================================================================
+// COMPROVANTES COLOCADOS PELO GESTOR NA PASTA DO DRIVE
+// Basta salvar o arquivo na pasta "Bora Ali - Comprovantes de Pix" com o CÓDIGO da reserva no nome
+// (ex.: "BA-LJQN5S.pdf") ou o nome do contratante (ex.: "Mayara Verdan Angelo.jpg").
+// A cada 10 minutos (e no menu Bora Ali › Contratos › Puxar comprovantes da pasta) a planilha:
+//  - renomeia o arquivo no padrão "Comprovante BA-XXXXXX - Nome - data";
+//  - põe "Abrir comprovante" na linha do contratante e dos acompanhantes;
+//  - se a reserva ainda estava "Aguardando sinal" ou "Prazo vencido", marca "Sinal pago"
+//    (gera a confirmação e o link do contrato, como no comprovante enviado pelo site).
+// Arquivo sem código e sem nome reconhecível fica parado e aparece no registro.
+// ======================================================================
+function sincronizarComprovantesPasta_() {
+  var it = DriveApp.getFoldersByName(PASTA_COMPROVANTES);
+  if (!it.hasNext()) return [];
+  var pasta = it.next();
+  garantirColunasReservas_();
+  var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  if (!sh || sh.getLastRow() < 2) return [];
+  var dados = sh.getRange(2, 1, sh.getLastRow() - 1, CAB_RESERVAS.length).getValues();
+  var notas = sh.getRange(2, COL_COMPROV, dados.length, 1).getNotes();
+  var jaLigados = notas.map(function (n) { return n[0]; }).join('\n');
+  // contratantes: código → linha; nome normalizado → códigos
+  var porCodigo = {}, porNome = {};
+  dados.forEach(function (l, i) {
+    if (!l[1] || !/^Contratante/.test(l[6])) return;
+    porCodigo[l[1]] = { linha: i + 2, l: l };
+    var n = normNome_(l[7]);
+    if (n) (porNome[n] = porNome[n] || []).push(l[1]);
+  });
+  var feitos = [], fs = pasta.getFiles();
+  while (fs.hasNext()) {
+    var f = fs.next(), id = f.getId();
+    if (jaLigados.indexOf(id) >= 0) continue;            // já está na planilha
+    var nomeArq = f.getName(), codigo = '';
+    var m = /BA-?([A-Z0-9]{6})/i.exec(nomeArq);
+    if (m && porCodigo['BA-' + m[1].toUpperCase()]) codigo = 'BA-' + m[1].toUpperCase();
+    if (!codigo) {
+      var alvo = normNome_(nomeArq.replace(/\.[a-z0-9]+$/i, '').replace(/comprovante|pix|sinal|contrato/ig, ' '));
+      var achados = Object.keys(porNome).filter(function (n) { return n && (' ' + alvo + ' ').indexOf(' ' + n + ' ') >= 0; });
+      if (achados.length === 1 && porNome[achados[0]].length === 1) codigo = porNome[achados[0]][0];
+    }
+    if (!codigo) { Logger.log('Comprovante sem reserva reconhecida: ' + nomeArq); continue; }
+    var c = porCodigo[codigo];
+    if (c.l[2] === 'Cancelada') { Logger.log('Comprovante de reserva cancelada (não ligado): ' + nomeArq); continue; }
+    var ext = (/\.([a-z0-9]+)$/i.exec(nomeArq) || [])[1] || '';
+    if (!/^Comprovante BA-/.test(nomeArq)) {
+      f.setName('Comprovante ' + codigo + ' - ' + String(c.l[7]).trim() + ' - ' +
+        Utilities.formatDate(f.getDateCreated(), 'America/Sao_Paulo', 'yyyy-MM-dd HH.mm') + (ext ? '.' + ext.toLowerCase() : ''));
+    }
+    var quando = Utilities.formatDate(f.getDateCreated(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm');
+    ligarComprovante_(sh, dados, codigo, f.getUrl(), 'Colocado na pasta do Drive em ' + quando + ': ' + f.getUrl());
+    jaLigados += '\n' + id;
+    if (c.l[2] === 'Aguardando sinal' || c.l[2] === 'Prazo vencido') {
+      var obs = sh.getRange(c.linha, 24);
+      obs.setValue(String(obs.getValue() || '') + ' [Sinal marcado pelo comprovante colocado na pasta em ' + quando + ': conferir no Bradesco]');
+      if (!(sh.getRange(c.linha, COL_PAGOEM).getValue() instanceof Date)) sh.getRange(c.linha, COL_PAGOEM).setValue(f.getDateCreated()).setNumberFormat('dd/mm/yyyy hh:mm');
+      SINAL_PELO_SITE_ = true;
+      try { aplicarStatusNaReserva_(sh, codigo, 'Sinal pago'); } finally { SINAL_PELO_SITE_ = false; }
+    }
+    feitos.push(codigo);
+  }
+  if (feitos.length) limparCacheAgenda_();
+  return feitos;
+}
+// "Abrir comprovante" no contratante e nos acompanhantes da reserva (o último comprovante fica no link; os anteriores, na nota)
+function ligarComprovante_(sh, dados, codigo, url, texto) {
+  dados.forEach(function (l, i) {
+    if (l[1] !== codigo) return;
+    var cel = sh.getRange(i + 2, COL_COMPROV), notaAnt = String(cel.getNote() || '');
+    cel.setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir comprovante').setLinkUrl(url).build())
+      .setFontWeight('bold').setNote(texto + (notaAnt ? '\n' + notaAnt : ''));
+    if (/^Contratante/.test(l[6])) {
+      var conf = sh.getRange(i + 2, COL_CONFERIDO);
+      if (conf.getValue() !== true) conf.insertCheckboxes().setValue(false);
+    }
+  });
+}
+// os acompanhantes ganham o mesmo link do comprovante que já está no contratante
+function comprovanteNosAcompanhantes_(sh) {
+  var dados = sh.getRange(2, 1, sh.getLastRow() - 1, CAB_RESERVAS.length).getValues();
+  var rich = sh.getRange(2, COL_COMPROV, dados.length, 1).getRichTextValues(), notas = sh.getRange(2, COL_COMPROV, dados.length, 1).getNotes();
+  var link = {};
+  dados.forEach(function (l, i) { var u = rich[i][0] && rich[i][0].getLinkUrl(); if (u && /^Contratante/.test(l[6])) link[l[1]] = { u: u, n: notas[i][0] }; });
+  dados.forEach(function (l, i) {
+    if (/^Contratante/.test(l[6]) || !link[l[1]] || (rich[i][0] && rich[i][0].getLinkUrl() === link[l[1]].u)) return;
+    sh.getRange(i + 2, COL_COMPROV).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir comprovante').setLinkUrl(link[l[1]].u).build())
+      .setFontWeight('bold').setNote(link[l[1]].n);
+  });
+}
+// CONTRATO SÓ COM SINAL PAGO: reserva que não está "Sinal pago"/"Pago" e não assinou perde o "Aguardando assinatura"
+function contratosSoComSinal_(sh) {
+  var dados = sh.getRange(2, 1, sh.getLastRow() - 1, CAB_RESERVAS.length).getValues(), n = 0;
+  dados.forEach(function (l, i) {
+    var pago = l[2] === 'Sinal pago' || l[2] === 'Pago';
+    if (pago || l[COL_CT_EM - 1] || !String(l[COL_CONTRATO - 1] || '').trim()) return;
+    sh.getRange(i + 2, COL_CONTRATO).clearContent(); n++;
+  });
+  return n;
+}
+function puxarComprovantesMenu() {
+  var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  var f = sincronizarComprovantesPasta_();
+  comprovanteNosAcompanhantes_(sh);
+  var n = contratosSoComSinal_(sh);
+  SpreadsheetApp.getActive().toast((f.length ? 'Comprovantes ligados: ' + f.join(', ') + '.' : 'Nenhum comprovante novo na pasta.') +
+    (n ? ' ' + n + ' contrato(s) sem sinal pago foram retirados.' : ''), 'Bora Ali', 8);
 }
 
 // ======================================================================
