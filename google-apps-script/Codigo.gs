@@ -2730,13 +2730,20 @@ function conferirValorComprovante_(info, l) {
   if (achou(total)) return { ok: true, tipo: 'total', valor: achou(total) };
   if (achou(sinal)) return { ok: true, tipo: 'sinal', valor: achou(sinal) };
   if (l[2] === 'Sinal pago' && achou(total - sinal)) return { ok: true, tipo: 'restante', valor: achou(total - sinal) };
+  // aniversariante do mês: desconto dado à parte (reserva feita antes do desconto automático do site)
+  var pct = /^Sim/i.test(String(l[COL_NIVER - 1] || '')) ? numero_(DESCONTO_ANIVERSARIO) / 100 : 0;
+  if (pct > 0 && pct < 1) {
+    var f = 1 - pct, arred = function (v) { return Math.round(v * f * 100) / 100; };
+    if (achou(arred(total))) return { ok: true, tipo: 'total com desconto de aniversário', valor: achou(arred(total)) };
+    if (achou(arred(sinal))) return { ok: true, tipo: 'sinal com desconto de aniversário', valor: achou(arred(sinal)) };
+  }
   return { ok: false, total: total, sinal: sinal };
 }
 
 function textoLeitura_(info, l) {
   if (info.vazio) return MARCA_LEITURA + ' não deu para ler o arquivo (foto escura ou cortada?) · conferir manualmente';
   var x = conferirValorComprovante_(info, l), quando = info.data ? ' · ' + info.data : '';
-  if (x.ok) return MARCA_LEITURA + ' ' + brl_(x.valor) + quando + ' · confere com o ' + (x.tipo === 'total' ? 'valor total' : x.tipo === 'restante' ? 'restante' : 'sinal') + ' ✓';
+  if (x.ok) return MARCA_LEITURA + ' ' + brl_(x.valor) + quando + ' · confere com o ' + (x.tipo === 'total' ? 'valor total' : x.tipo) + ' ✓';
   if (!info.valores.length) return MARCA_LEITURA + ' ⚠ não achei o valor no comprovante' + quando + ' · conferir no Bradesco';
   return MARCA_LEITURA + ' ⚠ valor lido ' + info.valores.slice(0, 3).map(brl_).join(' / ') + quando + ' não bate com o sinal (' + brl_(x.sinal) + ') nem com o total (' + brl_(x.total) + ') · conferir no Bradesco';
 }
