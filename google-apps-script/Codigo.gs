@@ -13,7 +13,7 @@ var PRAZO_SINAL_HORAS = 24;
 var LIBERAR_VAGA_AO_VENCER = true;
 // ANIVERSARIANTE DO MÊS: desconto com condições combinadas no WhatsApp.
 // Se quiser citar um valor na mensagem, escreva aqui (ex.: '10% de desconto'); vazio = "um desconto especial".
-var DESCONTO_ANIVERSARIO = '';
+var DESCONTO_ANIVERSARIO = '10%';   // o site já aplica sozinho no valor de quem faz aniversário no mês do passeio
 var ABA_ANIVERSARIANTES = 'Aniversariantes';
 // Pagamento: Pix direto na conta Bradesco (chave CNPJ). A confirmação é feita mudando o Status para "Sinal pago".
 // (O código do Mercado Pago ficou desligado e fora do menu; só funciona se um token for guardado no projeto.)
@@ -1296,7 +1296,7 @@ function confirmarReserva_(sh, codigo, status) {
 function niverTxt_(nasc, dataViagem) {
   var n = /^(\d{1,2})\/(\d{1,2})\//.exec(String(nasc || '')), d = /(\d{1,2})(?:\D+\d{1,2})?\/(\d{1,2})/.exec(String(dataViagem || ''));
   if (!n || !d || +n[2] !== +d[2]) return '';
-  return 'Sim (' + ('0' + n[1]).slice(-2) + '/' + ('0' + n[2]).slice(-2) + '): conferir desconto no WhatsApp';
+  return 'Sim (' + ('0' + n[1]).slice(-2) + '/' + ('0' + n[2]).slice(-2) + '): ' + DESCONTO_ANIVERSARIO + ' de desconto já aplicado no site';
 }
 
 // Monta a aba "Aniversariantes" com quem faz aniversário no mês (a partir dos cadastros das reservas)

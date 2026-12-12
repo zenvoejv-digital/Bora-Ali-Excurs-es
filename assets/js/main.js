@@ -411,11 +411,18 @@
   }
   function precosDaReserva() {
     var v = viagemAtual; if (!v) return [];
-    var lista = [aplicaTipo(v, { valor: v.valor, rotulo: 'contratante' }, $('bk-tipo').value)];
+    var lista = [comNiver(aplicaTipo(v, { valor: v.valor, rotulo: 'contratante' }, $('bk-tipo').value), $('bk-nasc').value, v)];
     acomps.forEach(function (a) { lista.push(precoAcomp(v, a)); });
     return lista;
   }
-  function precoAcomp(v, a) { return aplicaTipo(v, precoPassageiro(v, idadeNaViagem(a.nasc, v)), a.tipo); }
+  function precoAcomp(v, a) { return comNiver(aplicaTipo(v, precoPassageiro(v, idadeNaViagem(a.nasc, v)), a.tipo), a.nasc, v); }
+  // aniversário no mês do passeio: desconto automático no valor dessa pessoa
+  function comNiver(p, nasc, v) {
+    // quem já vai "só transporte" (ex.: entrada grátis de aniversário no parque) não soma os dois benefícios
+    if (!p || p.pendente || !(p.valor > 0) || /^só transporte/.test(p.rotulo) || !niverNoMes(nasc, v)) return p;
+    var pct = NIVER_PCT, cheio = p.valor;
+    return { valor: Math.round(cheio * (100 - pct)) / 100, rotulo: p.rotulo + ' · 🎂 ' + pct + '% de aniversário', infantil: p.infantil, niver: true, cheio: cheio };
+  }
   function total() { return precosDaReserva().reduce(function (s, p) { return s + p.valor; }, 0); }
   function resumoPassageiros() {
     var ps = precosDaReserva(), pag = 0, isentos = 0, infantis = 0;
@@ -552,17 +559,22 @@
     }).join('');
   }
 
-  // ---------- aniversariante do mês do passeio: desconto com condições no WhatsApp ----------
+  // ---------- aniversariante do mês do passeio: desconto automático ----------
   var NIVER = CONFIG.descontoAniversario || {};
+  var NIVER_PCT = +NIVER.percentual || 10;
   function niverNoMes(iso, v) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
     return !!(NIVER.ativo && m && v && +m[2] === dataDaViagem(v).getMonth() + 1);
   }
-  function niverTexto(nome) { return '🎂 ' + (nome ? nome + ' faz' : 'Você faz') + ' aniversário no mês do passeio: tem desconto especial! As condições são confirmadas pelo WhatsApp.'; }
+  function niverTexto(nome) { return '🎂 ' + (nome ? nome + ' faz' : 'Você faz') + ' aniversário no mês do passeio: ' + NIVER_PCT + '% de desconto, já aplicado no valor!'; }
   function syncNiver() {
     var on = !!viagemAtual && niverNoMes($('bk-nasc').value, viagemAtual);
     $('bk-niver').hidden = !on;
-    if (on) $('bk-niver').textContent = niverTexto('');
+    if (on) {
+      var p = precosDaReserva()[0];
+      $('bk-niver').textContent = niverTexto('') + (p && p.niver ? ' Você paga ' + brl(p.valor) + ' em vez de ' + brl(p.cheio) + '.' : '');
+    }
+    updateSummary();
   }
   ['input', 'change'].forEach(function (ev) { $('bk-nasc').addEventListener(ev, syncNiver); });
   function precoChips() {
@@ -581,7 +593,9 @@
   function updateSummary() {
     $('bk-parc-wrap').hidden = pagamento !== 'credito';
     precoChips();
-    $('bk-sum-left').textContent = (pax === 1 ? '1 passageiro' : pax + ' passageiros') + ' (' + resumoPassageiros() + ')';
+    var economia = precosDaReserva().reduce(function (s, p) { return s + (p.niver ? p.cheio - p.valor : 0); }, 0);
+    $('bk-sum-left').textContent = (pax === 1 ? '1 passageiro' : pax + ' passageiros') + ' (' + resumoPassageiros() + ')' +
+      (economia > 0 ? ' · 🎂 desconto de aniversário: −' + brl(economia) : '');
     var nomes = { pix: 'Pix', credito: 'Cartão de crédito', debito: 'Cartão de débito' };
     $('bk-pay-label').textContent = pagamento === 'credito'
       ? parcelas + 'x de aprox. ' + brl(total() / parcelas)
@@ -926,7 +940,7 @@
     var niver = [];
     if (niverNoMes(f.nasc, v)) niver.push(f.nome + ' (' + AUT.dataBr(f.nasc).slice(0, 5) + ')');
     acomps.forEach(function (a) { if (niverNoMes(a.nasc, v)) niver.push(a.nome.trim() + ' (' + AUT.dataBr(a.nasc).slice(0, 5) + ')'); });
-    if (niver.length) lines.push('', '*🎂 ANIVERSARIANTE DO MÊS:* ' + niver.join(', '), 'Quero saber as condições do desconto de aniversário.');
+    if (niver.length) lines.push('', '*🎂 ANIVERSARIANTE DO MÊS:* ' + niver.join(', '), 'Desconto de ' + NIVER_PCT + '% de aniversário já aplicado no valor de cada aniversariante.');
     if (f.saude) lines.push('', '*Necessidades / saúde:* ' + f.saude);
     lines.push('', '*PAGAMENTO*',
       'Forma: ' + pagTxt,
