@@ -263,3 +263,13 @@ Cada reserva na aba **Reservas** muda de cor sozinha conforme o **Status**:
 | Cancelada | cinza (letra apagada) |
 
 A célula do Status fica com a cor mais forte e em negrito. Menores de idade têm o **nome** e a **autorização** em laranja. Em planilhas que já existiam, use uma vez o menu **Bora Ali › Aplicar cores por situação**.
+
+## Leitura automática de comprovantes e contratos (OCR)
+
+A cada 10 minutos (e no menu **Bora Ali › Contratos › Ler comprovantes e contratos das pastas agora**) a planilha usa o OCR do Google Drive para ler o texto dos arquivos (JPG, PNG, PDF):
+
+- **Comprovante com qualquer nome** salvo em "Bora Ali - Comprovantes de Pix" (ex.: foto salva do WhatsApp): a reserva é descoberta pelo código BA-… no texto, pelo nome de quem viaja (primeiro nome + um sobrenome) ou pelo valor exato do sinal/total entre as reservas que aguardam pagamento. Arquivo que não for reconhecido ganha a descrição "Bora Ali: sem reserva reconhecida" e não é relido sozinho (o menu tenta de novo). Nesse caso, ponha o código no nome do arquivo.
+- **Todo comprovante ligado** (pelo site ou pela pasta) é lido uma vez: a 1ª linha da nota do "Abrir comprovante" diz `Leitura automática: R$ 540,00 · 11/12/2026 · confere com o sinal ✓` ou `⚠ valor lido … não bate`. No painel "Contratos e comprovantes", "O que fazer" avisa quando não bate. Marcar "Pix conferido" continua sendo do gestor, depois de olhar no Bradesco.
+- **Contrato assinado fora do site** (papel escaneado, PDF) salvo em "Bora Ali - Contratos assinados": a reserva é identificada pelo nome do arquivo ou pelo texto, e a planilha marca "Assinado ✓" com o link do arquivo. Contrato de reserva que já estava assinada não é mexido.
+- Até 6 leituras por rodada (cada uma leva uns 5 segundos); o resto fica para a próxima.
+- O link e a leitura do comprovante e o link do contrato vão para o banco (`dados._comprovante_url`, `_comprovante_leitura`, `_contrato_url`) e aparecem no CRM em Reservas e na ficha do cliente.
