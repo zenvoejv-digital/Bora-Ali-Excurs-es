@@ -540,6 +540,7 @@ function atualizarClientes(silencioso) {
   // o painel fica num arquivo separado, só dos gestores
   var pg = planilhaGestores_(true);
   var sh = pg.getSheetByName(ABA_CLIENTES) || pg.insertSheet(ABA_CLIENTES);
+  var fAnt = sh.getFilter(); if (fAnt) fAnt.remove();
   sh.clear(); sh.clearConditionalFormatRules();
   var velha = ss.getSheetByName(ABA_CLIENTES); if (velha) ss.deleteSheet(velha); // versão antiga, aberta a todos
   sh.getRange('A1').setValue('Painel de clientes').setFontSize(16).setFontWeight('bold').setFontColor('#0A4D8C');
