@@ -138,7 +138,7 @@ function onOpen() {
       .addItem('Procurar e apagar reservas duplicadas', 'removerDuplicadasMenu')
       .addItem('Juntar contratante e acompanhantes', 'agruparReservasMenu')
       .addItem('Gerar link do contrato (reserva selecionada)', 'linkContratoSelecionado')
-      .addItem('Puxar comprovantes da pasta do Drive', 'puxarComprovantesMenu')
+      .addItem('Ler comprovantes e contratos das pastas agora', 'puxarComprovantesMenu')
       .addItem('Abrir a pasta dos contratos assinados', 'abrirPastaContratos'))
     .addItem('Mensagens pós-viagem (avaliação)', 'mensagensPosViagem')
     .addSeparator()
@@ -2684,10 +2684,16 @@ function textoDoArquivo_(arq) {
 }
 
 function analisarComprovante_(texto) {
-  var t = String(texto || ''), valores = [], m, re = /R\$\s*([\d.]{1,9},\d{2})/g;
+  // "R$ 1.080,00", "R$ 460,00" ou só "R$ 810" (Mercado Pago)
+  var t = String(texto || ''), valores = [], m, re = /R\$\s*(\d{1,3}(?:\.\d{3})+(?:,\d{2})?|\d+(?:,\d{2})?)(?![\d,])/g;
   while ((m = re.exec(t))) { var v = numero_(m[1]); if (v > 0 && valores.indexOf(v) < 0) valores.push(v); }
   if (!valores.length) { re = /(?:valor|total|quantia)[^\d\n]{0,25}([\d.]{1,9},\d{2})/gi; while ((m = re.exec(t))) { var v2 = numero_(m[1]); if (v2 > 0 && valores.indexOf(v2) < 0) valores.push(v2); } }
+  // datas: 11/12/2026, 11/12/26, 11/dez/2026, 11/dezembro/2026, 11 DEZ 2026
   var d = /(\d{2})\/(\d{2})\/(\d{4})/.exec(t) || /(\d{2})\/(\d{2})\/(\d{2})(?!\d)/.exec(t);
+  if (!d) {
+    var dm = /(\d{1,2})(?:\s+de)?[\s\/.-]+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-zç]*\.?(?:\s+de)?[\s\/.-]+(\d{4})/i.exec(t);
+    if (dm) d = [dm[0], ('0' + dm[1]).slice(-2), ('0' + (['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'].indexOf(dm[2].toLowerCase()) + 1)).slice(-2), dm[3]];
+  }
   var cod = /BA[-_ ]?([A-Z0-9]{6})(?![A-Z0-9])/.exec(t.toUpperCase());
   return { valores: valores, data: d ? d[1] + '/' + d[2] + '/' + (d[3].length === 2 ? '20' + d[3] : d[3]) : '',
     pix: /\bpix\b/i.test(t), codigo: cod ? 'BA-' + cod[1] : '', norm: ' ' + normNome_(t) + ' ', vazio: t.replace(/\s/g, '').length < 15 };
@@ -2719,7 +2725,7 @@ function reservaPeloComprovante_(info, dados) {
 }
 
 function conferirValorComprovante_(info, l) {
-  var total = numero_(l[21]), sinal = numero_(l[22]) || total / 2, perto = function (a, b) { return b > 0 && Math.abs(a - b) < 0.02; };
+  var total = numero_(l[21]), sinal = numero_(l[22]) || total / 2, perto = function (a, b) { return b > 0 && Math.abs(a - b) <= 0.05; };
   var achou = function (alvo) { return info.valores.filter(function (v) { return perto(v, alvo); })[0]; };
   if (achou(total)) return { ok: true, tipo: 'total', valor: achou(total) };
   if (achou(sinal)) return { ok: true, tipo: 'sinal', valor: achou(sinal) };
