@@ -1140,7 +1140,10 @@ function conferirPagamentos(silencioso) {
   // QUITAÇÃO: só pagou o sinal e passou do prazo de quitação → cancela e libera a vaga
   res.cancelados = [];
   try { garantirColunasReservas_(); migrarPrazosQuitacao_(sh); res.cancelados = cancelarNaoQuitadas_(sh, agora); } catch (e) { /* tenta de novo na próxima conferência */ }
-  try { res.comprovantes = sincronizarComprovantesPasta_(); comprovanteNosAcompanhantes_(sh); contratosSoComSinal_(sh); } catch (e) { Logger.log('comprovantes: ' + e); }
+  try { res.comprovantes = sincronizarComprovantesPasta_(); } catch (e) { Logger.log('comprovantes: ' + e); }
+  try { lerComprovantesPendentes_(sh); } catch (e) { Logger.log('leitura de comprovantes: ' + e); }
+  try { res.contratos = sincronizarContratosPasta_(sh); } catch (e) { Logger.log('contratos da pasta: ' + e); }
+  try { comprovanteNosAcompanhantes_(sh); contratosSoComSinal_(sh); } catch (e) { Logger.log('comprovantes: ' + e); }
   if (res.vencidos.length || res.pagos.length || res.cancelados.length) limparCacheAgenda_();
   return res;
 }
@@ -2545,7 +2548,8 @@ function receberComprovante_(x) {
 //    (gera a confirmação e o link do contrato, como no comprovante enviado pelo site).
 // Arquivo sem código e sem nome reconhecível fica parado e aparece no registro.
 // ======================================================================
-function sincronizarComprovantesPasta_() {
+function sincronizarComprovantesPasta_(forcar) {
+  ocrFeitos_ = 0; semReserva_ = [];
   var it = DriveApp.getFoldersByName(PASTA_COMPROVANTES);
   if (!it.hasNext()) return [];
   var pasta = it.next();
@@ -2567,6 +2571,7 @@ function sincronizarComprovantesPasta_() {
   while (fs.hasNext()) {
     var f = fs.next(), id = f.getId();
     if (jaLigados.indexOf(id) >= 0) continue;            // já está na planilha
+    if (forcar && /^Bora Ali: sem reserva/.test(f.getDescription() || '')) f.setDescription('');
     var nomeArq = f.getName(), codigo = '';
     var m = /(?:^|[^A-Z0-9])BA[-_ ]?([A-Z0-9]{6})(?![A-Z0-9])/i.exec(nomeArq);
     if (m && porCodigo['BA-' + m[1].toUpperCase()]) codigo = 'BA-' + m[1].toUpperCase();
@@ -2589,16 +2594,24 @@ function sincronizarComprovantesPasta_() {
         if (cand.length === 1) codigo = cand[0];
       }
     }
-    if (!codigo) { Logger.log('Comprovante sem reserva reconhecida: ' + nomeArq); continue; }
+    // nome do arquivo não disse de quem é (ex.: foto salva do WhatsApp): lê o comprovante e procura
+    // o código, o nome do contratante ou de um acompanhante, ou o valor exato do sinal/total
+    var info = null;
+    if (!codigo && ocrFeitos_ < OCR_POR_RODADA && !/^Bora Ali: sem reserva/.test(f.getDescription() || '')) {
+      try { ocrFeitos_++; info = analisarComprovante_(textoDoArquivo_(f)); codigo = reservaPeloComprovante_(info, dados); }
+      catch (e) { Logger.log('Leitura do comprovante ' + nomeArq + ': ' + e); }
+      if (!codigo) { try { f.setDescription('Bora Ali: sem reserva reconhecida (lido em ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm') + ')'); } catch (e) { /* segue */ } }
+    }
+    if (!codigo) { Logger.log('Comprovante sem reserva reconhecida: ' + nomeArq); semReserva_.push(nomeArq); continue; }
     var c = porCodigo[codigo];
-    if (c.l[2] === 'Cancelada') { Logger.log('Comprovante de reserva cancelada (não ligado): ' + nomeArq); continue; }
+    if (c.l[2] === 'Cancelada') { Logger.log('Comprovante de reserva cancelada (não ligado): ' + nomeArq); if (info) { try { f.setDescription('Bora Ali: sem reserva reconhecida (reserva ' + codigo + ' cancelada)'); } catch (e) { /* segue */ } } continue; }
     var ext = (/\.([a-z0-9]+)$/i.exec(nomeArq) || [])[1] || '';
     if (!/^Comprovante BA-/.test(nomeArq)) {
       f.setName('Comprovante ' + codigo + ' - ' + String(c.l[7]).trim() + ' - ' +
         Utilities.formatDate(f.getDateCreated(), 'America/Sao_Paulo', 'yyyy-MM-dd HH.mm') + (ext ? '.' + ext.toLowerCase() : ''));
     }
     var quando = Utilities.formatDate(f.getDateCreated(), 'America/Sao_Paulo', 'dd/MM/yyyy HH:mm');
-    ligarComprovante_(sh, dados, codigo, f.getUrl(), 'Colocado na pasta do Drive em ' + quando + ': ' + f.getUrl());
+    ligarComprovante_(sh, dados, codigo, f.getUrl(), (info ? textoLeitura_(info, c.l) + '\n' : '') + 'Colocado na pasta do Drive em ' + quando + ': ' + f.getUrl());
     jaLigados += '\n' + id;
     if (c.l[2] === 'Aguardando sinal' || c.l[2] === 'Prazo vencido') {
       var obs = sh.getRange(c.linha, 24);
@@ -2638,6 +2651,140 @@ function comprovanteNosAcompanhantes_(sh) {
       .setFontWeight('bold').setNote(link[l[1]].n);
   });
 }
+// ======================================================================
+// LEITURA AUTOMÁTICA DE COMPROVANTES E CONTRATOS (JPG, PNG, PDF)
+// O Google Drive lê o texto do arquivo (OCR). Com isso a planilha:
+//  - descobre de quem é um comprovante salvo na pasta com qualquer nome (ex.: "IMG-20261212-WA0003.jpg"),
+//    pelo código BA-…, pelo nome do contratante/acompanhante ou pelo valor exato do sinal ou do total;
+//  - confere o valor lido com o sinal/total da reserva e escreve na nota do "Abrir comprovante"
+//    ("Leitura automática: R$ 540,00 · confere com o sinal ✓" ou "⚠ valor diferente");
+//  - marca como assinado o contrato que alguém salvar na pasta "Bora Ali - Contratos assinados"
+//    (ex.: contrato assinado em papel e escaneado), identificando a reserva pelo nome ou pelo texto.
+// A conferência no Bradesco continua com o gestor: a leitura só avisa quando algo não bate.
+// ======================================================================
+var OCR_POR_RODADA = 6, ocrFeitos_ = 0, semReserva_ = [];
+var MARCA_LEITURA = 'Leitura automática:';
+
+function idDoLinkDrive_(url) { var m = /[-\w]{25,}/.exec(String(url || '')); return m ? m[0] : ''; }
+
+// texto do arquivo pelo OCR do Drive (cópia temporária como Google Docs, exportada e apagada)
+function textoDoArquivo_(arq) {
+  var h = { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, api = 'https://www.googleapis.com/drive/v3/files/';
+  var mime = arq.getMimeType();
+  if (mime === 'application/vnd.google-apps.document') return UrlFetchApp.fetch(api + arq.getId() + '/export?mimeType=text/plain', { headers: h }).getContentText('UTF-8');
+  if (!/^image\/|application\/pdf/.test(mime)) throw new Error('tipo de arquivo não lido: ' + mime);
+  var r = UrlFetchApp.fetch(api + arq.getId() + '/copy?ocrLanguage=pt&fields=id', {
+    method: 'post', contentType: 'application/json', headers: h, muteHttpExceptions: true,
+    payload: JSON.stringify({ name: 'leitura temporária ' + arq.getId(), mimeType: 'application/vnd.google-apps.document' })
+  });
+  if (r.getResponseCode() >= 300) throw new Error('OCR ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+  var tmp = JSON.parse(r.getContentText()).id;
+  try { return UrlFetchApp.fetch(api + tmp + '/export?mimeType=text/plain', { headers: h }).getContentText('UTF-8'); }
+  finally { UrlFetchApp.fetch(api + tmp, { method: 'delete', headers: h, muteHttpExceptions: true }); }
+}
+
+function analisarComprovante_(texto) {
+  var t = String(texto || ''), valores = [], m, re = /R\$\s*([\d.]{1,9},\d{2})/g;
+  while ((m = re.exec(t))) { var v = numero_(m[1]); if (v > 0 && valores.indexOf(v) < 0) valores.push(v); }
+  if (!valores.length) { re = /(?:valor|total|quantia)[^\d\n]{0,25}([\d.]{1,9},\d{2})/gi; while ((m = re.exec(t))) { var v2 = numero_(m[1]); if (v2 > 0 && valores.indexOf(v2) < 0) valores.push(v2); } }
+  var d = /(\d{2})\/(\d{2})\/(\d{4})/.exec(t) || /(\d{2})\/(\d{2})\/(\d{2})(?!\d)/.exec(t);
+  var cod = /BA[-_ ]?([A-Z0-9]{6})(?![A-Z0-9])/.exec(t.toUpperCase());
+  return { valores: valores, data: d ? d[1] + '/' + d[2] + '/' + (d[3].length === 2 ? '20' + d[3] : d[3]) : '',
+    pix: /\bpix\b/i.test(t), codigo: cod ? 'BA-' + cod[1] : '', norm: ' ' + normNome_(t) + ' ', vazio: t.replace(/\s/g, '').length < 15 };
+}
+
+// reserva (código) de um comprovante lido: código no texto > nome de quem viaja > valor exato entre as que esperam pagamento
+function reservaPeloComprovante_(info, dados) {
+  var ativos = {};
+  dados.forEach(function (l) { if (l[1] && l[2] !== 'Cancelada') ativos[l[1]] = true; });
+  if (info.codigo && ativos[info.codigo]) return info.codigo;
+  var porNome = {};
+  dados.forEach(function (l) {
+    if (!ativos[l[1]]) return;
+    var p = normNome_(l[7]).split(' ').filter(function (w) { return w.length >= 2; });
+    if (p.length < 2) return;
+    var sobrenomes = p.slice(1).filter(function (w) { return w.length >= 3 && ['dos', 'das', 'de', 'da', 'do'].indexOf(w) < 0; });
+    if (info.norm.indexOf(' ' + p[0] + ' ') >= 0 && sobrenomes.some(function (w) { return info.norm.indexOf(' ' + w + ' ') >= 0; })) porNome[l[1]] = true;
+  });
+  var nomes = Object.keys(porNome);
+  if (nomes.length === 1) return nomes[0];
+  var cand = (nomes.length ? nomes : null);
+  var porValor = [];
+  dados.forEach(function (l) {
+    if (!/^Contratante/.test(l[6]) || !ativos[l[1]] || (cand && cand.indexOf(l[1]) < 0)) return;
+    if (!cand && l[2] !== 'Aguardando sinal' && l[2] !== 'Prazo vencido') return;
+    if (conferirValorComprovante_(info, l).ok) porValor.push(l[1]);
+  });
+  return porValor.length === 1 ? porValor[0] : '';
+}
+
+function conferirValorComprovante_(info, l) {
+  var total = numero_(l[21]), sinal = numero_(l[22]) || total / 2, perto = function (a, b) { return b > 0 && Math.abs(a - b) < 0.02; };
+  var achou = function (alvo) { return info.valores.filter(function (v) { return perto(v, alvo); })[0]; };
+  if (achou(total)) return { ok: true, tipo: 'total', valor: achou(total) };
+  if (achou(sinal)) return { ok: true, tipo: 'sinal', valor: achou(sinal) };
+  if (l[2] === 'Sinal pago' && achou(total - sinal)) return { ok: true, tipo: 'restante', valor: achou(total - sinal) };
+  return { ok: false, total: total, sinal: sinal };
+}
+
+function textoLeitura_(info, l) {
+  if (info.vazio) return MARCA_LEITURA + ' não deu para ler o arquivo (foto escura ou cortada?) · conferir manualmente';
+  var x = conferirValorComprovante_(info, l), quando = info.data ? ' · ' + info.data : '';
+  if (x.ok) return MARCA_LEITURA + ' ' + brl_(x.valor) + quando + ' · confere com o ' + (x.tipo === 'total' ? 'valor total' : x.tipo === 'restante' ? 'restante' : 'sinal') + ' ✓';
+  if (!info.valores.length) return MARCA_LEITURA + ' ⚠ não achei o valor no comprovante' + quando + ' · conferir no Bradesco';
+  return MARCA_LEITURA + ' ⚠ valor lido ' + info.valores.slice(0, 3).map(brl_).join(' / ') + quando + ' não bate com o sinal (' + brl_(x.sinal) + ') nem com o total (' + brl_(x.total) + ') · conferir no Bradesco';
+}
+
+// comprovantes já ligados (pelo site ou pela pasta) que ainda não foram lidos
+function lerComprovantesPendentes_(sh) {
+  if (!sh || sh.getLastRow() < 2) return 0;
+  var n = sh.getLastRow() - 1, dados = sh.getRange(2, 1, n, CAB_RESERVAS.length).getValues();
+  var rich = sh.getRange(2, COL_COMPROV, n, 1).getRichTextValues(), notas = sh.getRange(2, COL_COMPROV, n, 1).getNotes(), lidos = 0;
+  for (var i = 0; i < n && ocrFeitos_ < OCR_POR_RODADA; i++) {
+    var l = dados[i];
+    if (!/^Contratante/.test(l[6]) || l[2] === 'Cancelada') continue;
+    var url = rich[i][0] && rich[i][0].getLinkUrl(), nota = String(notas[i][0] || '');
+    if (!url || nota.indexOf(MARCA_LEITURA) === 0) continue;
+    var txt;
+    try { ocrFeitos_++; txt = textoLeitura_(analisarComprovante_(textoDoArquivo_(DriveApp.getFileById(idDoLinkDrive_(url)))), l); }
+    catch (e) { Logger.log('Leitura do comprovante ' + l[1] + ': ' + e); txt = MARCA_LEITURA + ' não deu para ler este arquivo · conferir manualmente'; }
+    dados.forEach(function (o, k) { if (o[1] === l[1]) { var cel = sh.getRange(k + 2, COL_COMPROV); cel.setNote(txt + '\n' + String(cel.getNote() || '')); } });
+    lidos++;
+  }
+  return lidos;
+}
+
+// contratos salvos à mão na pasta de contratos (assinados em papel, escaneados, ou PDF que veio por fora)
+function sincronizarContratosPasta_(sh) {
+  var it = DriveApp.getFoldersByName(PASTA_CONTRATOS);
+  if (!it.hasNext() || !sh || sh.getLastRow() < 2) return [];
+  var n = sh.getLastRow() - 1, dados = sh.getRange(2, 1, n, CAB_RESERVAS.length).getValues();
+  var ligados = sh.getRange(2, COL_CT_PDF, n, 1).getRichTextValues().map(function (r) { return idDoLinkDrive_(r[0] && r[0].getLinkUrl()); }).join(' ');
+  var porCodigo = {};
+  dados.forEach(function (l, i) { if (l[1] && /^Contratante/.test(l[6])) porCodigo[l[1]] = { linha: i + 2, l: l }; });
+  var feitos = [], fs = it.next().getFiles();
+  while (fs.hasNext()) {
+    var f = fs.next(), id = f.getId(), nomeArq = f.getName();
+    if (ligados.indexOf(id) >= 0 || /^Bora Ali:/.test(f.getDescription() || '')) continue;
+    var m = /BA[-_ ]?([A-Z0-9]{6})(?![A-Z0-9])/i.exec(nomeArq), codigo = m && porCodigo['BA-' + m[1].toUpperCase()] ? 'BA-' + m[1].toUpperCase() : '';
+    if (!codigo && ocrFeitos_ < OCR_POR_RODADA) {
+      try { ocrFeitos_++; var info = analisarComprovante_(textoDoArquivo_(f)); info.valores = []; codigo = reservaPeloComprovante_(info, dados); }
+      catch (e) { Logger.log('Leitura do contrato ' + nomeArq + ': ' + e); }
+      if (!codigo) { try { f.setDescription('Bora Ali: sem reserva reconhecida (lido em ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm') + ')'); } catch (e) { /* segue */ } }
+    }
+    if (!codigo || !porCodigo[codigo]) { if (!codigo) Logger.log('Contrato sem reserva reconhecida: ' + nomeArq); continue; }
+    var c = porCodigo[codigo];
+    if (c.l[COL_CT_EM - 1]) { try { f.setDescription('Bora Ali: reserva ' + codigo + ' já tinha contrato assinado'); } catch (e) { /* segue */ } continue; }
+    if (!/^Contrato BA-/.test(nomeArq)) f.setName('Contrato ' + codigo + ' - ' + String(c.l[7]).trim() + ' - assinado em papel' + ((/\.([a-z0-9]+)$/i.exec(nomeArq) || [''])[0] || '').toLowerCase());
+    sh.getRange(c.linha, COL_CONTRATO).setValue('Assinado ✓').setFontColor('#14532D').setFontWeight('bold');
+    sh.getRange(c.linha, COL_CT_EM).setValue(f.getDateCreated()).setNumberFormat('dd/mm/yyyy hh:mm');
+    sh.getRange(c.linha, COL_CT_PDF).setRichTextValue(SpreadsheetApp.newRichTextValue().setText('Abrir contrato').setLinkUrl(f.getUrl()).build());
+    c.l[COL_CT_EM - 1] = f.getDateCreated();
+    feitos.push(codigo);
+  }
+  return feitos;
+}
+
 // CONTRATO SÓ COM SINAL PAGO: reserva que não está "Sinal pago"/"Pago" e não assinou perde o "Aguardando assinatura"
 function contratosSoComSinal_(sh) {
   var dados = sh.getRange(2, 1, sh.getLastRow() - 1, CAB_RESERVAS.length).getValues(), n = 0;
@@ -2650,11 +2797,16 @@ function contratosSoComSinal_(sh) {
 }
 function puxarComprovantesMenu() {
   var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
-  var f = sincronizarComprovantesPasta_();
+  var f = sincronizarComprovantesPasta_(true);
+  var lidos = lerComprovantesPendentes_(sh);
+  var ct = sincronizarContratosPasta_(sh);
   comprovanteNosAcompanhantes_(sh);
   var n = contratosSoComSinal_(sh);
+  try { atualizarPainelContratos_(); } catch (e) { /* segue */ }
   SpreadsheetApp.getActive().toast((f.length ? 'Comprovantes ligados: ' + f.join(', ') + '.' : 'Nenhum comprovante novo na pasta.') +
-    (n ? ' ' + n + ' contrato(s) sem sinal pago foram retirados.' : ''), 'Bora Ali', 8);
+    (lidos ? ' ' + lidos + ' comprovante(s) lido(s).' : '') + (ct.length ? ' Contratos marcados como assinados: ' + ct.join(', ') + '.' : '') +
+    (semReserva_.length ? ' Sem reserva reconhecida: ' + semReserva_.join(', ') + ' (coloque o código BA-… no nome do arquivo).' : '') +
+    (n ? ' ' + n + ' contrato(s) sem sinal pago foram retirados.' : ''), 'Bora Ali', 12);
 }
 
 // ======================================================================
@@ -2934,7 +3086,7 @@ function criarAbaPainel_() {
 }
 
 // o próximo passo de cada reserva (usado na aba de contratos e na coluna "O que fazer" da aba Reservas)
-function situacaoContrato_(l, temComprov, hoje) {
+function situacaoContrato_(l, temComprov, hoje, leitura) {
   var st = l[2], pago = st === 'Sinal pago' || st === 'Pago', fora = st === 'Cancelada' || st === 'Prazo vencido';
   var total = numero_(l[21]), sinal = numero_(l[22]) || total / 2;
   var assinado = !!l[COL_CT_EM - 1], conferido = l[COL_CONFERIDO - 1] === true, quitar = l[COL_QUITAR - 1];
@@ -2943,7 +3095,7 @@ function situacaoContrato_(l, temComprov, hoje) {
   else if (!pago) { fazer.push('Esperando pagar ' + (quitaJa_(l) ? 'o valor total' : 'o sinal') + (l[COL_PRAZO - 1] instanceof Date ? ' até ' + Utilities.formatDate(l[COL_PRAZO - 1], 'America/Sao_Paulo', 'dd/MM HH:mm') : '')); tom = 'espera'; }
   else {
     if (!temComprov) { fazer.push('Falta o comprovante: peça ao cliente ou salve na pasta do Drive'); tom = 'acao'; }
-    else if (!conferido) { fazer.push('Conferir o Pix no Bradesco e marcar ✓'); tom = 'acao'; }
+    else if (!conferido) { fazer.push(/⚠/.test(leitura || '') ? 'Comprovante não bate com o valor: conferir no Bradesco antes de marcar ✓' : 'Conferir o Pix no Bradesco e marcar ✓'); tom = 'acao'; }
     if (!assinado) { fazer.push('Contrato não assinado: toque em "Enviar contrato"'); if (tom === 'ok') tom = 'assinar'; }
     if (st === 'Sinal pago' && quitar instanceof Date && Math.round((quitar - hoje) / 86400000) <= 5) {
       fazer.push('Cobrar o restante (' + brl_(total - sinal) + ') até ' + Utilities.formatDate(quitar, 'America/Sao_Paulo', 'dd/MM')); if (tom === 'ok') tom = 'assinar';
@@ -2962,6 +3114,7 @@ function atualizarPainelContratos_() {
   var n = res.getLastRow() - 1, larg = CAB_RESERVAS.length;
   var v = res.getRange(2, 1, n, larg).getValues(), dv = res.getRange(2, 1, n, larg).getDisplayValues();
   var rtCt = res.getRange(2, COL_CONTRATO, n, 1).getRichTextValues(), rtPdf = res.getRange(2, COL_CT_PDF, n, 1).getRichTextValues();
+  var notasCp = res.getRange(2, COL_COMPROV, n, 1).getNotes();
   var rtCp = res.getRange(2, COL_COMPROV, n, 1).getRichTextValues(), rtCf = res.getRange(2, COL_CONFIRMA, n, 1).getRichTextValues();
   var pessoas = {}, linhas = [];
   v.forEach(function (l) { if (l[1] && l[2] !== 'Cancelada') pessoas[l[1]] = (pessoas[l[1]] || 0) + 1; });
@@ -2972,7 +3125,8 @@ function atualizarPainelContratos_() {
     if (!l[1] || !/^Contratante/.test(l[6])) return;
     var urlCp = rtCp[i][0] && rtCp[i][0].getLinkUrl(), urlPdf = rtPdf[i][0] && rtPdf[i][0].getLinkUrl();
     var urlCt = rtCt[i][0] && rtCt[i][0].getLinkUrl(), urlCf = rtCf[i][0] && rtCf[i][0].getLinkUrl();
-    var x = situacaoContrato_(l, !!urlCp, hoje), sec = SECOES_PAINEL.filter(function (q) { return q.tom === x.tom; })[0];
+    var leitura = String(notasCp[i][0] || '').indexOf(MARCA_LEITURA) === 0 ? String(notasCp[i][0]).split('\n')[0] : '';
+    var x = situacaoContrato_(l, !!urlCp, hoje, leitura), sec = SECOES_PAINEL.filter(function (q) { return q.tom === x.tom; })[0];
     colFazer[i] = [x.texto]; corFazer[i] = [sec.clara];
     var st = l[2], pg;
     if (st === 'Pago') pg = 'Quitado ' + brl_(x.total);
@@ -2983,7 +3137,7 @@ function atualizarPainelContratos_() {
     linhas.push({
       tom: x.tom, data: dataDaViagem_(l[5]), sec: sec,
       vals: [l[1], String(l[7]).trim() + (qtd > 1 ? '  +' + (qtd - 1) : ''), l[4] + ' · ' + dv[i][5], st, pg,
-        urlCp ? 'Abrir comprovante' : (x.pago ? 'Falta' : '—'), x.conferido, ctTxt, x.texto],
+        urlCp ? 'Abrir comprovante' + (/✓/.test(leitura) ? ' · valor confere' : /⚠/.test(leitura) ? ' · ⚠ conferir valor' : '') : (x.pago ? 'Falta' : '—'), x.conferido, ctTxt, x.texto],
       links: { 2: tel ? 'https://wa.me/' + tel : '', 6: urlCp || '', 8: x.assinado ? (urlPdf || '') : (x.pago ? (urlCf || urlCt || '') : '') }
     });
   });
@@ -3191,12 +3345,19 @@ function sincronizarSupabase(silencioso) {
   if (!sh || sh.getLastRow() < 2) return { enviadas: 0 };
   var rg = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn());
   var val = rg.getValues(), exi = rg.getDisplayValues(), cab = exi[0];
-  var iCod = cab.indexOf('Código'), contagem = {}, linhas = [];
-  for (var r = 1; r < val.length; r++) {
+  var iCod = cab.indexOf('Código'), contagem = {}, linhas = [], nl = val.length;
+  var rtCp = sh.getRange(1, COL_COMPROV, nl, 1).getRichTextValues(), ntCp = sh.getRange(1, COL_COMPROV, nl, 1).getNotes();
+  var rtPdf = sh.getRange(1, COL_CT_PDF, nl, 1).getRichTextValues();
+  for (var r = 1; r < nl; r++) {
     var cod = String(val[r][iCod] || '').trim();
     if (!cod) continue;
     contagem[cod] = (contagem[cod] || 0) + 1;
-    linhas.push(linhaParaSupabase_(cab, val[r], exi[r], contagem[cod]));
+    var o = linhaParaSupabase_(cab, val[r], exi[r], contagem[cod]), nota = String(ntCp[r][0] || '');
+    o.dados._comprovante_url = (rtCp[r][0] && rtCp[r][0].getLinkUrl()) || '';
+    o.dados._comprovante_leitura = nota.indexOf(MARCA_LEITURA) === 0 ? nota.split('\n')[0].slice(MARCA_LEITURA.length).trim() : '';
+    o.dados._comprovantes = (nota.match(/https:\/\/drive\.google\.com\/\S+/g) || []).length;
+    o.dados._contrato_url = (rtPdf[r][0] && rtPdf[r][0].getLinkUrl()) || '';
+    linhas.push(o);
   }
   var enviadas = 0;
   for (var i = 0; i < linhas.length; i += SUPABASE_LOTE) {
