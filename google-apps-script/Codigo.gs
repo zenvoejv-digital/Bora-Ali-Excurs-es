@@ -577,11 +577,14 @@ function juntarClientesAntigos_(ss, clientes) {
   var catDest = {};
   lerLinhasAgenda_(true).forEach(function (a) { if (a.destino && a.categoria) catDest[normNome_(a.destino)] = a.categoria; });
   var dataDe = function (t) { var m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(t || ''); return m ? new Date(+m[3], +m[2] - 1, +m[1], 12) : null; };
-  var n = 0;
+  var n = 0, porNome = {};
+  Object.keys(clientes).forEach(function (k) { porNome[normNome_(clientes[k].nome)] = k; });
   v.forEach(function (l) {
     var nome = String(l[0] || '').trim(); if (!nome) return;
     var cpf = String(l[1] || '').replace(/\D/g, '');
     var chave = cpf || ('nome:' + nome.toLowerCase());
+    // sem CPF (ou CPF diferente do que veio no site): junta pela mesma pessoa pelo nome completo
+    if (!clientes[chave] && porNome[normNome_(nome)]) chave = porNome[normNome_(nome)];
     var c = clientes[chave];
     if (!c) {
       c = clientes[chave] = { nome: nome, cpf: l[1], email: '', tel: '', cidade: '', contato: '', reservas: {}, canceladas: 0,
