@@ -181,6 +181,13 @@ Na aba **Agenda**, as viagens ficam agrupadas por categoria, cada grupo com uma 
 
 - Na aba **Reservas**, as colunas de contrato, comprovante, Pix conferido, quitação e "Pagar agora" ficam **escondidas** (o site continua gravando nelas). Para ver ou mudar à mão (ex.: dar mais prazo no "Quitar até"): selecione as colunas vizinhas, clique com o botão direito › **Reexibir colunas**.
 
+## Clientes antigos do CRM no painel dos gestores (automático)
+
+- Os clientes antigos cadastrados no CRM (aba **Clientes cadastrados**) entram nas abas **Clientes** e **Inativos 90+ dias** do painel dos gestores, junto com quem reservou pelo site.
+- O tempo sem viajar conta pela **data da última viagem** que o cliente fez (antiga ou pelo site). A categoria de cada destino antigo vem da Agenda, e a **viagem recomendada** é uma da agenda atual, da categoria que a pessoa prefere e de um destino que ela ainda não fez.
+- A coluna **Origem** mostra de onde veio: Site, Cliente antigo (CRM) ou os dois.
+- Quando entra ou muda um cliente antigo no CRM, o painel é refeito sozinho (a cada 10 minutos o banco é conferido); além disso ele é refeito todo dia.
+
 ## Reservas duplicadas e contratante junto dos acompanhantes (automático)
 
 - **Duplicada** = a mesma pessoa (CPF, ou nome + telefone) reservando a mesma viagem com os mesmos passageiros mais de uma vez. Fica só uma: a mais adiantada (Pago > Sinal pago > Aguardando > Prazo vencido; empate: a que tem comprovante ou contrato; depois, a mais nova). As outras são apagadas sozinhas, com cópia na aba escondida **Duplicadas apagadas** (Exibir › abas ocultas, se precisar recuperar), e o aviso aparece em cinza no fim da aba **Contratos e comprovantes** por 7 dias.

@@ -492,6 +492,11 @@ function atualizarClientes(silencioso) {
     }
   });
 
+  Object.keys(clientes).forEach(function (k) { clientes[k].origem = 'Site'; });
+  // clientes antigos cadastrados no CRM (aba "Clientes cadastrados"): entram com as viagens que já fizeram,
+  // pela DATA DA VIAGEM. Quem também reservou pelo site soma as duas coisas.
+  try { juntarClientesAntigos_(ss, clientes); } catch (eAnt) { Logger.log('clientes antigos: ' + eAnt); }
+
   var hoje = new Date();
   var saida = [], resumo = { 'Ativo': 0, 'Novo': 0, 'Atenção': 0, 'Em risco': 0, 'Perdido': 0 };
   Object.keys(clientes).forEach(function (k) {
@@ -509,6 +514,7 @@ function atualizarClientes(silencioso) {
     else if (c.grupo > c.sozinho) perfil.push('Viaja em grupo');
     else if (c.sozinho) perfil.push('Viaja sozinho(a)');
     if (nRes >= 5) perfil.push('Cliente fiel');
+    if (!nRes && c.origem !== 'Site') perfil.push('Cadastro sem viagens registradas');
     var rec = recomendar_(agenda, catsOrd, c.destinos, c.comCriancas);
     var primeiro = String(c.nome).split(' ')[0];
     var msg = rec ? mensagemRecomendacao_(primeiro, c.ultimoDestino, rec, risco) : '';
@@ -521,15 +527,16 @@ function atualizarClientes(silencioso) {
       Object.keys(c.destinos).join(', '), perfil.join(' · '), risco,
       rec ? rec.destino + ' — ' + rec.data + ' (' + brl_(rec.valor) + ')' : '—',
       c.novidades || 'Não informado',
-      podeEnviar ? fx_('=HYPERLINK("https://wa.me/55' + tel + '?text=' + encodeURIComponent(msg) + '","Enviar recomendação")') : (!proprio ? 'Falar com o contratante' : c.novidades === 'Sim' ? '—' : 'Sem autorização')
+      podeEnviar ? fx_('=HYPERLINK("https://wa.me/55' + tel.replace(/^55(?=\d{10,11}$)/, '') + '?text=' + encodeURIComponent(msg) + '","Enviar recomendação")') : (!proprio ? 'Falar com o contratante' : c.novidades === 'Sim' ? '—' : 'Sem autorização'),
+      c.origem || 'Site'
     ]);
   });
   var ordem = { 'Em risco': 0, 'Atenção': 1, 'Perdido': 2, 'Novo': 3, 'Ativo': 4 };
   saida.sort(function (a, b) { return (ordem[a[14]] - ordem[b[14]]) || (b[7] - a[7]); });
 
-  var cab = ['Nome completo', 'CPF', 'E-mail', 'Telefone', 'Cidade', 'Reservas', 'Canceladas', 'Total gasto', 'Primeira reserva',
-    'Última reserva', 'Dias sem reservar', 'Último destino', 'Destinos já feitos', 'Perfil', 'Risco de perda', 'Viagem recomendada',
-    'Aceita novidades', 'Ação'];
+  var cab = ['Nome completo', 'CPF', 'E-mail', 'Telefone', 'Cidade', 'Viagens', 'Canceladas', 'Total gasto', 'Primeira viagem',
+    'Última viagem', 'Dias sem viajar', 'Último destino', 'Destinos já feitos', 'Perfil', 'Risco de perda', 'Viagem recomendada',
+    'Aceita novidades', 'Ação', 'Origem'];
   // o painel fica num arquivo separado, só dos gestores
   var pg = planilhaGestores_(true);
   var sh = pg.getSheetByName(ABA_CLIENTES) || pg.insertSheet(ABA_CLIENTES);
@@ -541,7 +548,7 @@ function atualizarClientes(silencioso) {
     ' · Em risco: ' + resumo['Em risco'] + ' · Perdidos: ' + resumo['Perdido']).setFontColor('#33445A');
   sh.getRange(4, 1, 1, cab.length).setValues([cab]).setFontWeight('bold').setBackground('#0A4D8C').setFontColor('#FFFFFF');
   if (saida.length) {
-    sh.getRange(5, 1, saida.length, cab.length).setValues(saida.map(function (l) { return l.map(function (x, j) { return j === 17 ? x : limpa_(x); }); }));
+    sh.getRange(5, 1, saida.length, cab.length).setValues(saida.map(function (l) { return l.map(function (x, j) { return j === 17 || x instanceof Date ? x : limpa_(x); }); }));
     sh.getRange(5, 8, saida.length, 1).setNumberFormat('"R$" #,##0.00');
     sh.getRange(5, 9, saida.length, 2).setNumberFormat('dd/mm/yyyy');
     var faixa = sh.getRange(5, 15, saida.length, 1);
@@ -558,6 +565,48 @@ function atualizarClientes(silencioso) {
   montarLeiaGestores_(pg, hoje, resumo, saida.length);
   if (silencioso !== true) SpreadsheetApp.getActive().toast('Painel dos gestores atualizado: ' + saida.length + ' clientes.', 'Bora Ali', 5);
   return pg;
+}
+
+// clientes antigos (aba "Clientes cadastrados", vinda do CRM) entram no painel com as viagens que já fizeram
+function juntarClientesAntigos_(ss, clientes) {
+  var cad = ss.getSheetByName(ABA_CADASTRADOS);
+  if (!cad || cad.getLastRow() < 2) return 0;
+  var v = cad.getRange(2, 1, cad.getLastRow() - 1, CAB_CADASTRADOS.length).getDisplayValues();
+  // categoria de cada destino pela agenda (inclusive viagens passadas)
+  var catDest = {};
+  lerLinhasAgenda_(true).forEach(function (a) { if (a.destino && a.categoria) catDest[normNome_(a.destino)] = a.categoria; });
+  var dataDe = function (t) { var m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(t || ''); return m ? new Date(+m[3], +m[2] - 1, +m[1], 12) : null; };
+  var n = 0;
+  v.forEach(function (l) {
+    var nome = String(l[0] || '').trim(); if (!nome) return;
+    var cpf = String(l[1] || '').replace(/\D/g, '');
+    var chave = cpf || ('nome:' + nome.toLowerCase());
+    var c = clientes[chave];
+    if (!c) {
+      c = clientes[chave] = { nome: nome, cpf: l[1], email: '', tel: '', cidade: '', contato: '', reservas: {}, canceladas: 0,
+        gasto: 0, cats: {}, destinos: {}, ultima: null, primeira: null, ultimoDestino: '', comCriancas: false, sozinho: 0, grupo: 0, novidades: '', origem: 'Cliente antigo (CRM)' };
+    } else {
+      c.origem = 'Site + cliente antigo';
+    }
+    c.tel = c.tel || l[6]; c.email = c.email || l[7]; c.cidade = c.cidade || l[5];
+    if (!c.contato || c.contato !== 'próprio') c.contato = 'próprio';
+    if (!c.novidades) c.novidades = l[12] === 'Sim' ? 'Sim' : 'Não';
+    // "Destino (dd/mm/aaaa); Destino 2 (dd/mm/aaaa)"
+    String(l[9] || '').split(/\s*;\s*/).forEach(function (t) {
+      if (!t) return;
+      var m = /^(.*?)\s*\((\d{2}\/\d{2}\/\d{4})\)\s*$/.exec(t), destino = (m ? m[1] : t).trim(), quando = m ? dataDe(m[2]) : null;
+      if (!destino) return;
+      c.reservas['antiga:' + destino + ':' + (m ? m[2] : '')] = { quando: quando, destino: destino, data: m ? m[2] : '', status: 'Viagem antiga' };
+      c.destinos[destino] = 1;
+      var cat = catDest[normNome_(destino)]; if (cat) c.cats[cat] = (c.cats[cat] || 0) + 1;
+      if (quando && (!c.ultima || quando > c.ultima)) { c.ultima = quando; c.ultimoDestino = destino; }
+      if (quando && (!c.primeira || quando < c.primeira)) c.primeira = quando;
+      c.sozinho++;
+    });
+    c.gasto += numero_(l[11]) || 0;
+    n++;
+  });
+  return n;
 }
 
 // escolhe a próxima viagem para o perfil: categoria preferida, destino que ainda não fez;
@@ -1865,12 +1914,12 @@ function montarInativos_(pg, saida, hoje) {
   var lista = saida.filter(function (l) { return l[10] === '' || Number(l[10]) >= DIAS_ATIVO; });
   var ordem = { 'Em risco': 0, 'Atenção': 1, 'Perdido': 2 };
   lista.sort(function (a, b) { return ((ordem[a[14]] == null ? 9 : ordem[a[14]]) - (ordem[b[14]] == null ? 9 : ordem[b[14]])) || (Number(a[10] || 9999) - Number(b[10] || 9999)); });
-  var cab = ['Cliente', 'Telefone', 'Cidade', 'Dias sem reservar', 'Última reserva', 'Último destino', 'Viagens feitas', 'Total gasto',
-    'Risco de perda', 'Perfil', 'Recomendação', 'Aceita novidades', 'Ação'];
+  var cab = ['Cliente', 'Telefone', 'Cidade', 'Dias sem viajar', 'Última viagem', 'Último destino', 'Viagens feitas', 'Total gasto',
+    'Risco de perda', 'Perfil', 'Recomendação', 'Aceita novidades', 'Ação', 'Origem'];
   var sh = pg.getSheetByName(ABA_INATIVOS) || pg.insertSheet(ABA_INATIVOS, 0);
   sh.clear(); sh.clearConditionalFormatRules();
   var f = sh.getFilter(); if (f) f.remove();
-  sh.getRange('A1').setValue('Clientes sem reservar há ' + DIAS_ATIVO + ' dias ou mais').setFontSize(16).setFontWeight('bold').setFontColor('#9A3412');
+  sh.getRange('A1').setValue('Clientes sem viajar há ' + DIAS_ATIVO + ' dias ou mais (site + clientes antigos do CRM)').setFontSize(16).setFontWeight('bold').setFontColor('#9A3412');
   sh.getRange('A2').setValue('Atualizado em ' + Utilities.formatDate(hoje, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm') + ' · ' + lista.length +
     ' clientes para reconquistar. Comece pelos "Em risco": ainda lembram da Bora Ali. O botão "Enviar recomendação" abre o WhatsApp com a mensagem pronta.')
     .setFontColor('#33445A').setWrap(false);
@@ -1878,7 +1927,7 @@ function montarInativos_(pg, saida, hoje) {
   sh.setRowHeight(4, 36);
   if (lista.length) {
     var linhas = lista.map(function (l) {
-      return [l[0], l[3], l[4], l[10], l[9], l[11], l[5], l[7], l[14], l[13], l[15], l[16], l[17]].map(function (x, j) { return j === 12 ? x : limpa_(x); });
+      return [l[0], l[3], l[4], l[10], l[9], l[11], l[5], l[7], l[14], l[13], l[15], l[16], l[17], l[18] || 'Site'].map(function (x, j) { return j === 12 || x instanceof Date ? x : limpa_(x); });
     });
     sh.getRange(5, 1, linhas.length, cab.length).setValues(linhas);
     sh.getRange(5, 5, linhas.length, 1).setNumberFormat('dd/mm/yyyy');
@@ -3212,6 +3261,15 @@ function puxarClientesSupabase() {
   }
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, CAB_CADASTRADOS.length).clearContent();
   if (linhas.length) sh.getRange(2, 1, linhas.length, CAB_CADASTRADOS.length).setValues(linhas);
+  // cliente antigo novo ou alterado no CRM: o painel dos gestores (Clientes e Inativos) é refeito na hora
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var marca = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(linhas.map(function (x) { return x.slice(0, 14); }))));
+    if (props.getProperty('CADASTRADOS_MARCA') !== marca) {
+      atualizarClientes(true);
+      props.setProperty('CADASTRADOS_MARCA', marca);
+    }
+  } catch (eCli) { Logger.log('painel de clientes: ' + eCli); }
   return linhas.length;
 }
 
