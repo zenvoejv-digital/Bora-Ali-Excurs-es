@@ -837,7 +837,9 @@
     return f.rua + ', ' + f.num + (f.comp ? ' - ' + f.comp : '') + ' - ' + f.bairro + ', ' + f.cidade + ' - CEP ' + f.cep;
   }
 
+  var ultimoEnvio = 0;   // evita reserva duplicada por clique duplo no "Enviar"
   $('bk-submit').addEventListener('click', function () {
+    if (Date.now() - ultimoEnvio < 15000) return;
     var f = lerFormulario();
     var miss = [];
     if (f.nome.split(/\s+/).length < 2) miss.push('nome completo');
@@ -891,6 +893,7 @@
       return;
     }
 
+    ultimoEnvio = Date.now();
     var v = viagemAtual, codigo = gerarCodigo(), sinal = total() / 2, aPagar = valorAgora(), quitou = quitar;
     var oQue = quitou ? 'o valor total' : 'o sinal';
     var prazoSinal = new Date(Date.now() + PRAZO_SINAL_H * 3600000);

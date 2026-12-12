@@ -135,6 +135,8 @@ function onOpen() {
       .addItem('Conferir prazos sozinho a cada 10 minutos', 'ativarConferenciaPagamentos'))
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Contratos')
       .addItem('Abrir a aba "Contratos e comprovantes" (atualizar)', 'abrirPainelContratos')
+      .addItem('Procurar e apagar reservas duplicadas', 'removerDuplicadasMenu')
+      .addItem('Juntar contratante e acompanhantes', 'agruparReservasMenu')
       .addItem('Gerar link do contrato (reserva selecionada)', 'linkContratoSelecionado')
       .addItem('Puxar comprovantes da pasta do Drive', 'puxarComprovantesMenu')
       .addItem('Abrir a pasta dos contratos assinados', 'abrirPastaContratos'))
@@ -314,6 +316,10 @@ function doPost(e) {
         a.embarque, c.emergenciaNome, c.emergenciaTelefone, '', '', '', '', '', '', d.atendente, novidades, a.valor, a.autorizacao || ''].concat(colunasMenor_(a.menor), ['', '', '', '', niverTxt_(a.nascimento, v.data)])));
     });
     linhas = linhas.map(function (l) { while (l.length < CAB_RESERVAS.length) l.push(''); return l.slice(0, CAB_RESERVAS.length).map(limpa_); });
+    // o mesmo envio repetido (internet ruim, clique duplo) não cria outra reserva
+    if (sh.getLastRow() > 1 && sh.getRange(2, 2, sh.getLastRow() - 1, 1).getValues().some(function (x) { return x[0] === d.codigo; })) {
+      return json_({ ok: true, repetida: true });
+    }
     var linhaContratante = sh.getLastRow() + 1;
     sh.getRange(linhaContratante, 1, linhas.length, CAB_RESERVAS.length).setValues(linhas);
     sh.getRange(linhaContratante, COL_PRAZO).setNumberFormat('dd/mm/yyyy hh:mm');
@@ -339,6 +345,8 @@ function doPost(e) {
     // menores: destaca e gera a autorização em PDF no Drive
     try { prepararMenores_(sh, [d.codigo], false); } catch (errMenor) { /* a reserva já foi gravada; a autorização pode ser gerada pelo menu */ }
     limparCacheAgenda_();
+    try { removerDuplicadas_(); } catch (eDup) { /* confere de novo em 10 minutos */ }
+    try { agruparReservas_(); } catch (eAgr) { /* junta de novo em 10 minutos */ }
     return json_({ ok: true, codigo: d.codigo, prazo: prazo.toISOString(), link: linkPag, k: chaveContrato_(d.codigo) });
   } catch (err) {
     return json_({ ok: false });
@@ -1161,7 +1169,7 @@ function conferirPagamentosMenu() {
     'Prazos vencidos (vaga liberada): ' + (r.vencidos.join(', ') || 'nenhum') + '\n' +
     'Canceladas por falta de quitação: ' + ((r.cancelados || []).join(', ') || 'nenhuma'));
 }
-function conferirPagamentosAgendado() { conferirPagamentos(true); try { desativarViagensPassadas_(false); } catch (e) { /* segue */ } try { atualizarGrupos_(); } catch (e) { /* segue */ } try { atualizarPainelContratos_(); } catch (e) { /* segue */ } }
+function conferirPagamentosAgendado() { try { removerDuplicadas_(); } catch (e) { Logger.log('duplicadas: ' + e); } try { agruparReservas_(); } catch (e) { Logger.log('agrupar: ' + e); } conferirPagamentos(true); try { desativarViagensPassadas_(false); } catch (e) { /* segue */ } try { atualizarGrupos_(); } catch (e) { /* segue */ } try { atualizarPainelContratos_(); } catch (e) { /* segue */ } }
 function ativarConferenciaPagamentos() {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'conferirPagamentosAgendado') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('conferirPagamentosAgendado').timeBased().everyMinutes(10).create();
@@ -2935,10 +2943,11 @@ function atualizarPainelContratos_() {
   var nc = CAB_PAINEL.length;
   if (sh.getMaxColumns() < nc) sh.insertColumnsAfter(sh.getMaxColumns(), nc - sh.getMaxColumns());
   if (sh.getMaxColumns() > nc) sh.showColumns(nc + 1, sh.getMaxColumns() - nc);
+  var dups = duplicadasRecentes_().filter(function (a) { return a.ts && Date.now() - a.ts < 7 * 86400000; });
   var conta = {}; linhas.forEach(function (x) { conta[x.tom] = (conta[x.tom] || 0) + 1; });
   sh.getRange(1, 1, 1, nc).setBackground('#06284D');
   sh.getRange(1, 1).setValue('CONTRATOS E COMPROVANTES   ' + (conta.acao ? '🔴 ' + conta.acao + ' para conferir   ' : '') + (conta.assinar ? '🟡 ' + conta.assinar + ' pendente(s)   ' : '') +
-    (conta.espera ? '🔵 ' + conta.espera + ' esperando pagamento   ' : '') + (conta.ok ? '🟢 ' + conta.ok + ' tudo certo   ' : '') + '·  atualizado ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm'))
+    (conta.espera ? '🔵 ' + conta.espera + ' esperando pagamento   ' : '') + (conta.ok ? '🟢 ' + conta.ok + ' tudo certo   ' : '') + (dups.length ? '🗑 ' + dups.length + ' duplicada(s) apagada(s)   ' : '') + '·  atualizado ' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm'))
     .setFontWeight('bold').setFontSize(12).setFontColor('#FFFFFF').setVerticalAlignment('middle')
     .setNote('Dá para mudar a "Situação" e marcar "Pix conferido" aqui: a aba Reservas é atualizada junto.\nToque no nome do cliente para abrir o WhatsApp dele.\n"Enviar contrato" abre a mensagem de confirmação com o link do contrato.');
   sh.setRowHeight(1, 40);
@@ -2979,6 +2988,17 @@ function atualizarPainelContratos_() {
     for (var k = 0; k < b.qtd; k++) sh.setRowHeight(b.ini + k, 34);
   });
   if (!blocos.length) sh.getRange(3, 1).setValue('Nenhuma reserva ainda.');
+  // aviso das reservas duplicadas apagadas nos últimos 7 dias
+  if (dups.length) {
+    var ld = Math.max(linha, 3);
+    if (sh.getMaxRows() < ld + dups.length + 1) sh.insertRowsAfter(sh.getMaxRows(), ld + dups.length + 1 - sh.getMaxRows());
+    sh.getRange(ld, 1).setValue('🗑 RESERVAS DUPLICADAS APAGADAS  (' + dups.length + ', últimos 7 dias · cópia na aba escondida "' + ABA_DUPLICADAS + '")');
+    sh.getRange(ld, 1, 1, nc).setBackground('#4A5568').setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(10);
+    sh.getRange(ld + 1, 1, dups.length, nc).setValues(dups.map(function (a) {
+      return [a.apagada, a.nome, a.viagem, 'Apagada', 'Era "' + a.status + '"', '—', false, '—', 'Duplicada de ' + a.mantida + ' (fica esta) · apagada em ' + a.quando];
+    })).setBackground('#F4F5F7').setFontColor('#4A5568').setFontSize(10).setVerticalAlignment('middle');
+    sh.getRange(ld + 1, PN['Pix conferido'], dups.length, 1).clearContent();
+  }
   sh.setFrozenRows(2);   // sem coluna congelada: os títulos das seções aparecem inteiros
   [96, 210, 170, 112, 210, 130, 74, 170, 360].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   if (sh.getMaxColumns() > nc) sh.hideColumns(nc + 1, sh.getMaxColumns() - nc);
@@ -3193,4 +3213,131 @@ function puxarClientesSupabase() {
   if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, CAB_CADASTRADOS.length).clearContent();
   if (linhas.length) sh.getRange(2, 1, linhas.length, CAB_CADASTRADOS.length).setValues(linhas);
   return linhas.length;
+}
+
+
+// ======================================================================
+// RESERVAS DUPLICADAS: a mesma pessoa (CPF, ou nome + telefone) reservando a mesma viagem com os mesmos
+// passageiros mais de uma vez. Fica só uma: a mais adiantada (Pago > Sinal pago > Aguardando > Prazo vencido;
+// empate: a que tem comprovante ou contrato assinado; depois, a mais nova, que é o código que o cliente tem).
+// As outras são apagadas da aba Reservas, mas antes vão para a aba escondida "Duplicadas apagadas" (dá para
+// recuperar), e o aviso aparece na aba "Contratos e comprovantes". Roda a cada nova reserva e a cada 10 minutos.
+// ======================================================================
+var ABA_DUPLICADAS = 'Duplicadas apagadas';
+var PESO_STATUS_DUP = { 'Pago': 4, 'Sinal pago': 3, 'Aguardando sinal': 2, 'Prazo vencido': 1, 'Cancelada': 0 };
+
+function removerDuplicadas_() {
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(ABA_RESERVAS);
+  if (!sh || sh.getLastRow() < 3) return [];
+  var n = sh.getLastRow() - 1, v = sh.getRange(2, 1, n, CAB_RESERVAS.length).getValues();
+  var rtCp = sh.getRange(2, COL_COMPROV, n, 1).getRichTextValues();
+  // junta as linhas de cada código
+  var res = {};
+  v.forEach(function (l, i) {
+    if (!l[1]) return;
+    var r = res[l[1]] = res[l[1]] || { codigo: l[1], linhas: [], nomes: [], c: null, i: -1 };
+    r.linhas.push(i + 2); r.nomes.push(normNome_(l[7]));
+    if (/^Contratante/.test(l[6])) { r.c = l; r.i = i; }
+  });
+  var grupos = {};
+  Object.keys(res).forEach(function (cod) {
+    var r = res[cod], c = r.c;
+    if (!c || c[2] === 'Cancelada') return;
+    var cpf = String(c[9] || '').replace(/\D/g, ''), tel = String(c[12] || '').replace(/\D/g, '').slice(-8);
+    var quem = cpf.length === 11 ? cpf : normNome_(c[7]) + '|' + tel;
+    var chave = String(c[3]) + '|' + quem + '|' + r.nomes.slice().sort().join(',');
+    (grupos[chave] = grupos[chave] || []).push(r);
+  });
+  var apagar = [], avisos = [];
+  Object.keys(grupos).forEach(function (k) {
+    var g = grupos[k];
+    if (g.length < 2) return;
+    g.forEach(function (r) {
+      var c = r.c;
+      r.peso = (PESO_STATUS_DUP[c[2]] || 0) * 10 + ((rtCp[r.i][0] && rtCp[r.i][0].getLinkUrl()) || c[COL_CT_EM - 1] ? 5 : 0);
+      r.quando = c[0] instanceof Date ? c[0].getTime() : 0;
+    });
+    g.sort(function (a, b) { return b.peso - a.peso || b.quando - a.quando; });
+    var fica = g[0];
+    g.slice(1).forEach(function (r) {
+      apagar = apagar.concat(r.linhas);
+      avisos.push({ ts: Date.now(), quando: Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'dd/MM HH:mm'), apagada: r.codigo, mantida: fica.codigo,
+        nome: String(r.c[7]).trim(), viagem: r.c[4] + ' ' + (r.c[5] instanceof Date ? Utilities.formatDate(r.c[5], 'America/Sao_Paulo', 'dd/MM') : r.c[5]), status: r.c[2] });
+    });
+  });
+  if (!apagar.length) return [];
+  // cópia de segurança antes de apagar
+  var bk = ss.getSheetByName(ABA_DUPLICADAS);
+  if (!bk) {
+    bk = ss.insertSheet(ABA_DUPLICADAS);
+    bk.getRange(1, 1, 1, CAB_RESERVAS.length + 1).setValues([['Apagada em'].concat(CAB_RESERVAS)]).setFontWeight('bold').setBackground('#718096').setFontColor('#FFFFFF');
+    bk.setFrozenRows(1); bk.hideSheet();
+  }
+  var agora = new Date();
+  apagar.sort(function (a, b) { return a - b; });
+  var copia = apagar.map(function (ln) { return [agora].concat(v[ln - 2]); });
+  bk.getRange(bk.getLastRow() + 1, 1, copia.length, copia[0].length).setValues(copia);
+  for (var x = apagar.length - 1; x >= 0; x--) sh.deleteRow(apagar[x]);
+  // aviso guardado (os 20 últimos) para a aba de contratos
+  var props = PropertiesService.getScriptProperties(), log = [];
+  try { log = JSON.parse(props.getProperty('DUPLICADAS_LOG') || '[]'); } catch (e) { log = []; }
+  log = avisos.concat(log).slice(0, 20);
+  props.setProperty('DUPLICADAS_LOG', JSON.stringify(log));
+  try { ss.toast('🗑 Reserva duplicada apagada: ' + avisos.map(function (a) { return a.apagada + ' (ficou ' + a.mantida + ' · ' + a.nome + ')'; }).join(', '), 'Bora Ali', 10); } catch (e) { /* sem tela */ }
+  limparCacheAgenda_();
+  try { atualizarGrupos_(); } catch (e) { /* segue */ }
+  try { atualizarPainelContratos_(); } catch (e) { /* segue */ }
+  return avisos;
+}
+
+function duplicadasRecentes_() {
+  var log = [];
+  try { log = JSON.parse(PropertiesService.getScriptProperties().getProperty('DUPLICADAS_LOG') || '[]'); } catch (e) { log = []; }
+  return log;
+}
+
+function removerDuplicadasMenu() {
+  var a = removerDuplicadas_();
+  SpreadsheetApp.getActive().toast(a.length ? a.length + ' reserva(s) duplicada(s) apagada(s): ' + a.map(function (x) { return x.apagada + ' → ficou ' + x.mantida; }).join(', ') + '. Cópia na aba escondida "' + ABA_DUPLICADAS + '".'
+    : 'Nenhuma reserva duplicada.', 'Bora Ali', 10);
+}
+
+
+// ======================================================================
+// CONTRATANTE E ACOMPANHANTES SEMPRE JUNTOS: as linhas de cada reserva ficam em bloco, com o contratante
+// em cima e os acompanhantes logo abaixo, na ordem em que as reservas chegaram. Se alguém ordenar ou mover
+// linhas e separar uma reserva, a planilha junta de novo (move a linha inteira, com formatação e links).
+// ======================================================================
+function agruparReservas_() {
+  var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+  if (!sh || sh.getLastRow() < 3) return 0;
+  var n = sh.getLastRow() - 1, v = sh.getRange(2, 2, n, 6).getValues();   // B = código, G = tipo
+  var atual = v.map(function (l, i) { return { cod: String(l[0] || ''), contr: /^Contratante/.test(l[5]), i: i }; });
+  // ordem desejada: reservas na ordem da 1ª linha de cada uma; contratante primeiro
+  var ordemCod = [], porCod = {};
+  atual.forEach(function (x) {
+    var k = x.cod || ('#vazia' + x.i);
+    if (!porCod[k]) { porCod[k] = []; ordemCod.push(k); }
+    porCod[k].push(x);
+  });
+  var desejada = [];
+  ordemCod.forEach(function (k) {
+    var g = porCod[k];
+    desejada = desejada.concat(g.filter(function (x) { return x.contr; }), g.filter(function (x) { return !x.contr; }));
+  });
+  var moves = 0;
+  for (var t = 0; t < desejada.length; t++) {
+    var pos = atual.indexOf(desejada[t]);
+    if (pos === t) continue;
+    // a linha sobe para a posição t (as de cima já estão no lugar)
+    sh.moveRows(sh.getRange((pos + 2) + ':' + (pos + 2)), t + 2);
+    atual.splice(t, 0, atual.splice(pos, 1)[0]);
+    moves++;
+  }
+  return moves;
+}
+function agruparReservasMenu() {
+  var m = agruparReservas_();
+  if (m) { try { atualizarPainelContratos_(); } catch (e) { /* segue */ } }
+  SpreadsheetApp.getActive().toast(m ? m + ' linha(s) movida(s): cada contratante está junto dos seus acompanhantes.' : 'Tudo certo: cada contratante já está junto dos seus acompanhantes.', 'Bora Ali', 6);
 }

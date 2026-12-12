@@ -181,6 +181,13 @@ Na aba **Agenda**, as viagens ficam agrupadas por categoria, cada grupo com uma 
 
 - Na aba **Reservas**, as colunas de contrato, comprovante, Pix conferido, quitação e "Pagar agora" ficam **escondidas** (o site continua gravando nelas). Para ver ou mudar à mão (ex.: dar mais prazo no "Quitar até"): selecione as colunas vizinhas, clique com o botão direito › **Reexibir colunas**.
 
+## Reservas duplicadas e contratante junto dos acompanhantes (automático)
+
+- **Duplicada** = a mesma pessoa (CPF, ou nome + telefone) reservando a mesma viagem com os mesmos passageiros mais de uma vez. Fica só uma: a mais adiantada (Pago > Sinal pago > Aguardando > Prazo vencido; empate: a que tem comprovante ou contrato; depois, a mais nova). As outras são apagadas sozinhas, com cópia na aba escondida **Duplicadas apagadas** (Exibir › abas ocultas, se precisar recuperar), e o aviso aparece em cinza no fim da aba **Contratos e comprovantes** por 7 dias.
+- O site também bloqueia o clique duplo em "Enviar" e a planilha ignora o mesmo envio repetido.
+- **Juntos:** as linhas de cada reserva ficam em bloco, com o contratante em cima e os acompanhantes logo abaixo. Se alguém ordenar ou mover linhas e separar uma reserva, a planilha junta de novo.
+- Roda a cada reserva nova e a cada 10 minutos. Menu: **Bora Ali › Contratos › Procurar e apagar reservas duplicadas** e **Juntar contratante e acompanhantes**.
+
 ## Pagar só o sinal ou o valor total
 
 - No site, o cliente escolhe **"Só o sinal (50%)"** ou **"Valor total"**. A escolha vai para a coluna **Pagar agora** da aba Reservas.
