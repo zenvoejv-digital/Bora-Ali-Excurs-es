@@ -1097,10 +1097,12 @@
         } catch (e) {}
         return new Promise(function (ok) { setTimeout(function () { ok({ ok: true, status: 'Sinal pago', contrato: '/contrato?demo=1' }); }, 900); });
       }
-      if (!PLANILHA || !k) return { ok: false, motivo: 'link' };
-      return fetch(PLANILHA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ tipo: 'comprovante', codigo: codigo, k: k, arquivo: arquivo, nome: file.name || '' }) })
-        .then(function (r) { return r.json(); });
+      if ((!PLANILHA && !CRM_URL) || !k) return { ok: false, motivo: 'link' };
+      var opc = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ tipo: 'comprovante', codigo: codigo, k: k, arquivo: arquivo, nome: file.name || '' }) };
+      var daPlanilha = function () { return fetch(PLANILHA, opc).then(function (r) { return r.json(); }); };
+      // 1º o CRM (o comprovante fica guardado lá); sem resposta, a planilha
+      return CRM_URL ? fetch(CRM_URL + '/api/publico/comprovante', opc).then(function (r) { return r.json(); }).catch(function () { return PLANILHA ? daPlanilha() : { ok: false }; }) : daPlanilha();
     });
   }
   function zeraAnexo() {
@@ -1154,9 +1156,9 @@
   }
   function consultaStatus(st, pronto) {
     if (DEMO) { var r = statusDemo(st.codigo); if (r) pronto({ status: r.status || 'Aguardando sinal', prazo: r.prazo ? new Date(r.prazo) : null }); return; }
-    if (!PLANILHA) return;
-    fetch(PLANILHA + (PLANILHA.indexOf('?') < 0 ? '?' : '&') + 'acao=status&codigo=' + encodeURIComponent(st.codigo))
-      .then(function (r) { return r.json(); })
+    if (!PLANILHA && !CRM_URL) return;
+    var daPlanilhaSt = function () { return fetch(PLANILHA + (PLANILHA.indexOf('?') < 0 ? '?' : '&') + 'acao=status&codigo=' + encodeURIComponent(st.codigo)).then(function (r) { return r.json(); }); };
+    (CRM_URL ? fetch(CRM_URL + '/api/publico/status?codigo=' + encodeURIComponent(st.codigo)).then(function (r) { return r.json(); }).catch(daPlanilhaSt) : daPlanilhaSt())
       .then(function (d) { if (d && d.ok) pronto({ status: d.status, prazo: d.prazo ? new Date(d.prazo) : null, link: d.link }); })
       .catch(function () {});
   }
@@ -1613,6 +1615,7 @@
   // Agenda: 1º o CRM (onde a equipe cadastra), a planilha fica de reserva.
   // Vagas ocupadas: o maior número entre as duas fontes (a reserva nova chega primeiro na planilha).
   var AGENDA_CRM = (CONFIG.agendaUrl || '').trim();
+  var CRM_URL = (CONFIG.crmUrl || '').trim().replace(/\/+$/, '');
   function lerJson(url) {
     return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }

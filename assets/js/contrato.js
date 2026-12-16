@@ -5,6 +5,13 @@
   'use strict';
   var CONFIG = window.BORA_CONFIG || {};
   var PLANILHA = (CONFIG.planilhaUrl || '').trim();
+  var CRM = (CONFIG.crmUrl || '').trim().replace(/\/+$/, '');
+  // 1º o CRM; se ele não responder (rede), a planilha
+  function lerJson(r) { return r.json(); }
+  function comReserva(doCrm, daPlanilha) {
+    if (!CRM) return daPlanilha();
+    return doCrm().then(lerJson).catch(function () { return PLANILHA ? daPlanilha() : Promise.reject(new Error('rede')); });
+  }
   var q = new URLSearchParams(location.search);
   var codigo = (q.get('c') || '').toUpperCase().trim();
   var chave = (q.get('k') || '').trim();
@@ -28,9 +35,12 @@
 
   function carregar() {
     if (DEMO) { $('demo-faixa').hidden = false; return Promise.resolve(window.BORA_CONTRATO_DEMO); }
-    if (!/^BA-[A-Z0-9]{4,8}$/.test(codigo) || !chave || !PLANILHA) return Promise.resolve({ ok: false, motivo: 'link' });
-    return fetch(PLANILHA + (PLANILHA.indexOf('?') < 0 ? '?' : '&') + 'acao=contrato&codigo=' + encodeURIComponent(codigo) + '&k=' + encodeURIComponent(chave))
-      .then(function (r) { return r.json(); });
+    if (!/^BA-[A-Z0-9]{4,8}$/.test(codigo) || !chave || (!PLANILHA && !CRM)) return Promise.resolve({ ok: false, motivo: 'link' });
+    var q = 'codigo=' + encodeURIComponent(codigo) + '&k=' + encodeURIComponent(chave);
+    return comReserva(
+      function () { return fetch(CRM + '/api/publico/contrato?' + q); },
+      function () { return fetch(PLANILHA + (PLANILHA.indexOf('?') < 0 ? '?' : '&') + 'acao=contrato&' + q).then(lerJson); }
+    );
   }
 
   carregar().then(function (d) {
@@ -119,9 +129,14 @@
     msg('');
     var bt = $('enviar'); bt.disabled = true; bt.textContent = 'Assinando…';
     var envio = DEMO ? new Promise(function (ok) { setTimeout(function () { ok({ ok: true, assinado: agoraTxt() }); }, 700); })
-      : fetch(PLANILHA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ tipo: 'assinatura', codigo: codigo, k: chave, nome: nome, aceite: true, assinatura: png, ua: navigator.userAgent }) })
-          .then(function (r) { return r.json(); });
+      : (function () {
+          var corpo = JSON.stringify({ tipo: 'assinatura', codigo: codigo, k: chave, nome: nome, aceite: true, assinatura: png, ua: navigator.userAgent });
+          var opc = { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo };
+          return comReserva(
+            function () { return fetch(CRM + '/api/publico/contrato', opc); },
+            function () { return fetch(PLANILHA, opc).then(lerJson); }
+          );
+        })();
     envio.then(function (r) {
       if (!r || !r.ok) {
         bt.disabled = false; bt.textContent = 'Assinar contrato';
