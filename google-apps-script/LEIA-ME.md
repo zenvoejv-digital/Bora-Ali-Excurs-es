@@ -273,3 +273,12 @@ A cada 10 minutos (e no menu **Bora Ali › Contratos › Ler comprovantes e con
 - **Contrato assinado fora do site** (papel escaneado, PDF) salvo em "Bora Ali - Contratos assinados": a reserva é identificada pelo nome do arquivo ou pelo texto, e a planilha marca "Assinado ✓" com o link do arquivo. Contrato de reserva que já estava assinada não é mexido.
 - Até 6 leituras por rodada (cada uma leva uns 5 segundos); o resto fica para a próxima.
 - O link e a leitura do comprovante e o link do contrato vão para o banco (`dados._comprovante_url`, `_comprovante_leitura`, `_contrato_url`) e aparecem no CRM em Reservas e na ficha do cliente.
+
+## Agenda agora é no CRM (dezembro/2026)
+
+Datas, preços, vagas, fotos e regras de criança das viagens passaram a ser cadastrados no CRM, em **Agenda de viagens** (https://crm.boraaliexcursoes.com.br/pacotes).
+
+- O site lê a agenda direto do CRM. A planilha também: vagas, contrato, painel e recomendações usam a agenda do CRM.
+- A aba **Agenda** antiga não é mais usada e não é apagada. A aba **Agenda (cópia do CRM)** é refeita a cada 10 minutos, só para consulta.
+- Se o banco estiver desligado ou o CRM fora do ar, a planilha volta sozinha a usar a aba Agenda.
+- Os menus "Duplicar viagem" e "Enviar fotos de uma viagem" avisam que isso agora é feito no CRM.

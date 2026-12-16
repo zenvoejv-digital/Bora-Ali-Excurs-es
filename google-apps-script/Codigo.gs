@@ -1587,7 +1587,91 @@ function arrumarAbaAgenda() {
 }
 
 // lê todas as viagens ativas como objetos
+// ---------- AGENDA: agora vem do CRM (tabela "viagens" no Supabase) ----------
+// Com o banco ligado e viagens cadastradas no CRM, a agenda do site, as vagas, o contrato e o painel
+// usam a agenda do CRM. Sem banco (ou CRM vazio/fora do ar), continua valendo a aba Agenda.
+var URL_AGENDA_CRM = 'https://crm.boraaliexcursoes.com.br/pacotes';
+var CHAVE_CACHE_AGENDA_CRM = 'agenda-crm';
 function lerLinhasAgenda_(incluirInativas) {
+  var crm = lerLinhasAgendaCrm_(incluirInativas);
+  return crm || lerLinhasAgendaPlanilha_(incluirInativas);
+}
+function agendaVemDoCrm_() { return !!lerLinhasAgendaCrm_(true); }
+var DIA_SEMANA_ = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+function dataIso_(iso) { var p = String(iso || '').split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], 12)); }
+function dataTextoCrm_(ida, volta) {
+  var a = dataIso_(ida), d2 = function (n) { return ('0' + n).slice(-2); };
+  var da = d2(a.getUTCDate()), ma = d2(a.getUTCMonth() + 1);
+  if (!volta || volta === ida) return da + '/' + ma;
+  var b = dataIso_(volta), db = d2(b.getUTCDate()), mb = d2(b.getUTCMonth() + 1);
+  var umDia = Math.round((b - a) / 86400000) === 1;
+  if (ma === mb) return da + (umDia ? ' e ' : ' a ') + db + '/' + mb;
+  return da + '/' + ma + (umDia ? ' e ' : ' a ') + db + '/' + mb;
+}
+function textoFaixasCrm_(faixas) {
+  return (faixas || []).map(function (f) {
+    var idade = f.de === f.ate ? f.de + ' anos' : f.de + ' a ' + f.ate + ' anos';
+    return idade + ': ' + (f.percentual != null ? f.percentual + '%' : String((+f.valor || 0).toFixed(2)).replace('.', ','));
+  }).join('; ');
+}
+// null = não usar o CRM (sem banco, erro ou vazio); senão a lista no mesmo formato da aba Agenda
+function lerLinhasAgendaCrm_(incluirInativas) {
+  var k = chaveSupabase_();
+  if (!k) return null;
+  var cache = CacheService.getScriptCache(), bruto = cache.get(CHAVE_CACHE_AGENDA_CRM);
+  if (!bruto) {
+    try {
+      var r = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/viagens?select=*&order=data_ida', { muteHttpExceptions: true, headers: { apikey: k } });
+      if (r.getResponseCode() !== 200) return null;
+      bruto = r.getContentText();
+      if (bruto.length < 95000) cache.put(CHAVE_CACHE_AGENDA_CRM, bruto, 120);
+    } catch (e) { return null; }
+  }
+  var lista;
+  try { lista = JSON.parse(bruto); } catch (e2) { return null; }
+  if (!lista || !lista.length) return null;
+  return lista.filter(function (v) { return incluirInativas || v.ativo; }).map(function (v) {
+    var ida = v.data_ida, volta = v.data_volta;
+    var dia = v.dia || (DIA_SEMANA_[dataIso_(ida).getUTCDay()] + (volta && volta !== ida ? ' a ' + DIA_SEMANA_[dataIso_(volta).getUTCDay()] : ''));
+    return {
+      linha: null, id: v.id, data: v.data_texto || dataTextoCrm_(ida, volta), dia: dia, destino: v.destino, categoria: v.categoria,
+      valor: +v.valor || 0, obs: v.obs || '', selo: v.selo || '', mes: v.mes || MES_NOME_[dataIso_(ida).getUTCMonth()], cena: v.cena || '',
+      vagas: v.vagas == null ? null : +v.vagas, ativo: v.ativo ? 'sim' : 'não',
+      local: v.local || '', embarques: v.embarques || [],
+      gratis: v.criancas_isenta_ate == null ? null : +v.criancas_isenta_ate, valoresCrianca: textoFaixasCrm_(v.criancas_faixas), avisoCrianca: v.criancas_aviso || '',
+      fotos: (v.fotos || []).slice(0, 5), descricao: v.descricao || '',
+      inclusos: v.inclusos || '', naoInclusos: v.nao_inclusos || '', grupoMinimo: v.grupo_minimo == null ? '' : String(v.grupo_minimo), quitacao: '',
+      dataIda: ida, dataVolta: volta || ''
+    };
+  });
+}
+function avisoAgendaNoCrm_() {
+  SpreadsheetApp.getUi().alert('A agenda agora é cadastrada no CRM', 'Datas, preços, vagas e fotos das viagens ficam no CRM, em "Agenda de viagens":\n' + URL_AGENDA_CRM +
+    '\n\nA aba "Agenda (cópia do CRM)" mostra uma cópia, só para consulta.', SpreadsheetApp.getUi().ButtonSet.OK);
+}
+// cópia só de consulta da agenda do CRM numa aba própria (a aba Agenda antiga não é mexida)
+var ABA_AGENDA_CRM = 'Agenda (cópia do CRM)';
+function copiarAgendaDoCrm_() {
+  var lista = lerLinhasAgendaCrm_(true);
+  if (!lista) return 0;
+  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(ABA_AGENDA_CRM) || ss.insertSheet(ABA_AGENDA_CRM);
+  var cab = ['Código', 'Data', 'Dia', 'Destino', 'Categoria', 'Preço', 'Vagas', 'No site', 'Texto', 'Selo', 'Local', 'Criança grátis até', 'Valores de criança', 'Fotos'];
+  var linhas = lista.map(function (v) {
+    return [v.id, v.data, v.dia, v.destino, v.categoria, v.valor, v.vagas == null ? '' : v.vagas, v.ativo, v.obs, v.selo, v.local,
+      v.gratis == null ? '' : v.gratis, v.valoresCrianca, v.fotos.length];
+  });
+  sh.clearContents();
+  sh.getRange(1, 1).setValue('Cópia automática da agenda do CRM (atualiza a cada 10 minutos). Para mudar, use o CRM: ' + URL_AGENDA_CRM).setFontWeight('bold').setFontColor('#0A4D8C');
+  sh.getRange(2, 1, 1, cab.length).setValues([cab]).setFontWeight('bold').setBackground('#0A4D8C').setFontColor('#FFFFFF');
+  if (linhas.length) {
+    sh.getRange(3, 1, linhas.length, cab.length).setValues(linhas.map(function (l) { return l.map(limpa_); }));
+    sh.getRange(3, 6, linhas.length, 1).setNumberFormat('R$ #,##0.00');
+    sh.getRange(3, 2, linhas.length, 1).setNumberFormat('@');
+  }
+  try { sh.setFrozenRows(2); } catch (e) { /* segue */ }
+  return linhas.length;
+}
+function lerLinhasAgendaPlanilha_(incluirInativas) {
   var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA);
   if (!a || a.getLastRow() < 2) return [];
   var m = mapaAgenda_(a), nc = a.getLastColumn();
@@ -1618,6 +1702,7 @@ function lerLinhasAgenda_(incluirInativas) {
 function viagemJaPassou_(data) { var f = AUT_.fimDe(data); return !!f && f < new Date(); }
 // Uma vez por dia: viagens que já aconteceram ficam com ativo = "não" na Agenda (o histórico continua lá)
 function desativarViagensPassadas_(forcar) {
+  if (agendaVemDoCrm_()) return 0;   // no CRM, viagem passada some do site pela data
   var p = PropertiesService.getScriptProperties(), hoje = Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd');
   if (!forcar && p.getProperty('AGENDA_LIMPA_EM') === hoje) return 0;
   p.setProperty('AGENDA_LIMPA_EM', hoje);
@@ -1742,6 +1827,7 @@ function aoEditarAgenda_(a, faixa) {
 
 // ---------- duplicar viagem (mesmo destino em outra data) ----------
 function duplicarViagem() {
+  if (agendaVemDoCrm_()) { avisoAgendaNoCrm_(); return; }
   var ui = SpreadsheetApp.getUi();
   var v = escolherViagem_('Duplicar viagem');
   if (!v) return;
@@ -1772,6 +1858,7 @@ function duplicarViagem() {
 
 // ---------- enviar fotos do computador ----------
 function enviarFotosViagem() {
+  if (agendaVemDoCrm_()) { avisoAgendaNoCrm_(); return; }
   var viagens = lerLinhasAgenda_(true).map(function (v) {
     return { id: v.id, nome: v.destino + ' — ' + v.data, fotos: v.fotos.length };
   });
@@ -2166,6 +2253,7 @@ function fotosDaPasta_(f, todas) {
 }
 // confere as pastas e preenche as colunas de foto (todas as viagens, ou só uma pelo id)
 function sincronizarFotosPastas(soId) {
+  if (agendaVemDoCrm_()) return 0;   // fotos agora são enviadas no CRM
   var a = SpreadsheetApp.getActive().getSheetByName(ABA_AGENDA);
   if (!a || a.getLastRow() < 2) return 0;
   var m = mapaAgenda_(a);
@@ -2224,6 +2312,7 @@ function sincronizarFotosAgendado() {
 
 // a viagem mudou na Agenda (nova, outro destino ou outra data): a pasta acompanha na hora
 function aoEditarAgendaPastas(e) {
+  if (agendaVemDoCrm_()) return;
   if (!e || !e.range || e.range.getSheet().getName() !== ABA_AGENDA || e.range.getLastRow() < 2) return;
   var a = e.range.getSheet(), m = mapaAgenda_(a);
   var c1 = e.range.getColumn(), c2 = e.range.getLastColumn();
@@ -3323,6 +3412,7 @@ function sincronizarSupabaseAgendado() {
   if (!chaveSupabase_()) return;
   sincronizarSupabase(true);
   try { puxarClientesSupabase(); } catch (e) { Logger.log('Supabase clientes: ' + e); }
+  try { copiarAgendaDoCrm_(); } catch (e2) { Logger.log('Agenda do CRM: ' + e2); }
 }
 
 function numBR_(v) {

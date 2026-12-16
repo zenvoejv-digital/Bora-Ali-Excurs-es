@@ -45,6 +45,8 @@ window.BORA_CONFIG = {
   // Endereço do "App da Web" do Google Apps Script (veja google-apps-script/LEIA-ME.md).
   // Com ele preenchido: cada reserva vai para a planilha, as vagas são contadas sozinhas
   // e a agenda pode ser editada pela planilha. Vazio = só WhatsApp.
+  // agenda de viagens (datas, preços, vagas) cadastrada no CRM; a planilha fica de reserva
+  agendaUrl: "https://crm.boraaliexcursoes.com.br/api/publico/agenda",
   planilhaUrl: "https://script.google.com/macros/s/AKfycbxc8vTkj2fgipQoBu_R_DjonauV-8KmSXYLSwz6M9lfm1_3h4QNbC7-02L4H7DovIWM7A/exec",
 
   // Banco de dados (Supabase): quem já viajou digita CPF + data de nascimento e o formulário se preenche sozinho.
