@@ -286,6 +286,8 @@ function doPost(e) {
     try { d = JSON.parse(e.postData.contents); } catch (errJson) { d = {}; }
     // aviso do banco (Mercado Pago) de que um pagamento mudou
     if (ehAvisoPagamento_(e, d)) { receberAvisoPagamento_(e, d); return json_({ ok: true }); }
+    // comando do CRM (ex.: status mudado lá), com o token guardado no banco
+    if (d.tipo === 'crm') return json_(comandoDoCrm_(d));
     // cliente assinou o contrato pelo site
     if (d.tipo === 'assinatura') return json_(assinarContrato_(d));
     // cliente anexou o comprovante do Pix pelo site
@@ -353,6 +355,39 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------- comandos do CRM ----------
+// O CRM manda o status mudado lá; a planilha aplica como se o gestor tivesse mudado a coluna Status
+// (confirmação ao cliente, prazo de quitação, grupos). O token fica no banco (Vault), lido com a chave secreta.
+function tokenDoCrm_() {
+  var cache = CacheService.getScriptCache(), t = cache.get('crm-token');
+  if (t) return t;
+  var k = chaveSupabase_();
+  if (!k) return '';
+  try {
+    var r = UrlFetchApp.fetch(SUPABASE_URL + '/rest/v1/rpc/planilha_token', { method: 'post', contentType: 'application/json', payload: '{}', muteHttpExceptions: true, headers: { apikey: k } });
+    if (r.getResponseCode() !== 200) return '';
+    t = JSON.parse(r.getContentText()) || '';
+  } catch (e) { return ''; }
+  if (t) cache.put('crm-token', t, 600);
+  return t;
+}
+function comandoDoCrm_(d) {
+  var t = tokenDoCrm_();
+  if (!t || String(d.token || '') !== t) return { ok: false, erro: 'não autorizado' };
+  if (d.acao === 'status') {
+    var codigo = String(d.codigo || ''), status = String(d.status || '');
+    if (!/^BA-[A-Z0-9]{4,8}$/.test(codigo) || STATUS.indexOf(status) < 0) return { ok: false, erro: 'dados inválidos' };
+    var sh = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+    if (!sh || sh.getLastRow() < 2) return { ok: false, erro: 'sem reservas' };
+    var tem = sh.getRange(2, 2, sh.getLastRow() - 1, 1).getValues().some(function (x) { return x[0] === codigo; });
+    if (!tem) return { ok: false, erro: 'reserva ainda não chegou na planilha' };
+    aplicarStatusNaReserva_(sh, codigo, status);
+    limparCacheAgenda_();
+    return { ok: true };
+  }
+  return { ok: false, erro: 'comando desconhecido' };
 }
 
 // ---------- entrega agenda e vagas ocupadas para o site (sem dados pessoais) ----------
