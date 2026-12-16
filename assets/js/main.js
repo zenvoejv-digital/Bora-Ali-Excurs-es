@@ -1610,21 +1610,34 @@
   function lerJson(url) {
     return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
+  var ocupCrm = {}, ocupPlanilha = {}, agendaDoCrm = false;
+  function juntarOcupadas() {
+    var juntas = {};
+    [ocupCrm, ocupPlanilha].forEach(function (o) {
+      Object.keys(o || {}).forEach(function (k) { juntas[k] = Math.max(juntas[k] || 0, +o[k] || 0); });
+    });
+    ocupadas = juntas;
+  }
   function carregarPlanilha() {
     if (!PLANILHA && !AGENDA_CRM) return;
-    Promise.all([
-      AGENDA_CRM ? lerJson(AGENDA_CRM) : Promise.resolve(null),
-      PLANILHA ? lerJson(PLANILHA + (PLANILHA.indexOf('?') < 0 ? '?' : '&') + 'acao=agenda') : Promise.resolve(null)
-    ]).then(function (res) {
-      var crm = res[0] && res[0].ok && res[0].viagens && res[0].viagens.length ? res[0] : null;
-      var pl = res[1] && res[1].ok ? res[1] : null;
-      var d = crm || pl;
-      if (!d) return;
-      var juntas = {};
-      [crm && crm.ocupadas, pl && pl.ocupadas].forEach(function (o) {
-        Object.keys(o || {}).forEach(function (k) { juntas[k] = Math.max(juntas[k] || 0, +o[k] || 0); });
-      });
-      ocupadas = juntas;
+    // o CRM responde rápido: mostra a agenda dele assim que chega
+    if (AGENDA_CRM) lerJson(AGENDA_CRM).then(function (d) {
+      if (!d || !d.ok || !d.viagens || !d.viagens.length) return;
+      agendaDoCrm = true;
+      ocupCrm = d.ocupadas || {};
+      aplicarAgenda(d);
+    });
+    // a planilha só completa as vagas (ou vira a agenda, se o CRM não responder)
+    if (PLANILHA) lerJson(PLANILHA + (PLANILHA.indexOf('?') < 0 ? '?' : '&') + 'acao=agenda').then(function (d) {
+      if (!d || !d.ok) return;
+      ocupPlanilha = d.ocupadas || {};
+      if (agendaDoCrm) { juntarOcupadas(); renderAll(); return; }
+      aplicarAgenda(d);
+    });
+  }
+  function aplicarAgenda(d) {
+    try {
+      juntarOcupadas();
       if (d.viagens && d.viagens.length) {
         var meses = [], vistos = {};
         var base = {};
@@ -1656,7 +1669,7 @@
         if (mesAtual !== 'todos' && !vistos[mesAtual]) mesAtual = 'todos';
       }
       renderAll();
-    }).catch(function () { /* sem CRM e sem planilha: fica a agenda do data.js */ });
+    } catch (e) { /* agenda com problema: fica a que já estava na tela */ }
   }
 
   renderAll();
