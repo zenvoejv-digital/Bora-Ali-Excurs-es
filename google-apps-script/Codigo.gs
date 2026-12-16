@@ -387,6 +387,33 @@ function comandoDoCrm_(d) {
     limparCacheAgenda_();
     return { ok: true };
   }
+  // chaves dos links de contrato/comprovante já enviados aos clientes (o CRM passa a conferir)
+  if (d.acao === 'chaves') {
+    var chaves = {};
+    (d.codigos || []).slice(0, 500).forEach(function (c) { c = String(c || ''); if (/^BA-[A-Z0-9]{4,8}$/.test(c)) chaves[c] = chaveContrato_(c); });
+    return { ok: true, chaves: chaves };
+  }
+  // cópia de segurança: contrato assinado e comprovante recebidos no CRM
+  if (d.acao === 'anotar') {
+    var cod = String(d.codigo || '');
+    if (!/^BA-[A-Z0-9]{4,8}$/.test(cod)) return { ok: false, erro: 'dados inválidos' };
+    garantirColunasReservas_();
+    var shA = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+    if (!shA || shA.getLastRow() < 2) return { ok: false, erro: 'sem reservas' };
+    var vals = shA.getRange(2, 1, shA.getLastRow() - 1, 7).getValues(), feito = false;
+    vals.forEach(function (l, i) {
+      if (l[1] !== cod) return;
+      var linha = i + 2, link = function (t, u) { return SpreadsheetApp.newRichTextValue().setText(t).setLinkUrl(u).build(); };
+      if (d.comprovante_url) shA.getRange(linha, COL_COMPROV).setRichTextValue(link('Abrir no CRM', String(d.comprovante_url))).setFontWeight('bold');
+      if (d.contrato_em && /^Contratante/.test(l[6])) {
+        shA.getRange(linha, COL_CONTRATO).setValue('Assinado ✓').setFontColor('#14532D').setFontWeight('bold');
+        shA.getRange(linha, COL_CT_EM).setValue(new Date(d.contrato_em)).setNumberFormat('dd/mm/yyyy hh:mm');
+        if (d.contrato_url) shA.getRange(linha, COL_CT_PDF).setRichTextValue(link('Abrir no CRM', String(d.contrato_url)));
+      }
+      feito = true;
+    });
+    return { ok: feito };
+  }
   return { ok: false, erro: 'comando desconhecido' };
 }
 
