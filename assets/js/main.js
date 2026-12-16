@@ -983,10 +983,16 @@
       try {
         // a planilha devolve o link de pagamento do sinal e o prazo dele
         // keepalive: o envio termina mesmo se a página sair para o WhatsApp
+        // 1º o CRM (sistema oficial, que repassa para a planilha); se ele falhar, vai direto para a planilha
         var corpo = JSON.stringify(dados);
-        fetch(PLANILHA, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo, keepalive: corpo.length < 60000 })
-          .then(function (r) { return r.json(); })
-          .then(function (d) { if (d && d.ok) atualizaSinal({ link: d.link || '', prazo: d.prazo ? new Date(d.prazo) : null, k: d.k || '' }); })
+        var enviar = function (url) {
+          return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo, keepalive: corpo.length < 60000 })
+            .then(function (r) { return r.json(); })
+            .then(function (d) { if (!d || !d.ok) throw new Error('sem ok'); return d; });
+        };
+        var RESERVA_CRM = (CONFIG.reservaUrl || '').trim();
+        (RESERVA_CRM ? enviar(RESERVA_CRM).catch(function () { return enviar(PLANILHA); }) : enviar(PLANILHA))
+          .then(function (d) { atualizaSinal({ link: d.link || '', prazo: d.prazo ? new Date(d.prazo) : null, k: d.k || '' }); })
           .catch(function () { /* sem resposta: segue com o prazo do site e o Pix */ });
       } catch (err) { /* a reserva já foi pelo WhatsApp */ }
       ocupadas[v.id] = (ocupadas[v.id] || 0) + pax;
