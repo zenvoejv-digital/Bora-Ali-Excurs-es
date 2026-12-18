@@ -502,8 +502,8 @@ html,body{overflow-x:clip}
 
 /* detalhes da viagem (mesma janela das fotos) */
 .gl-palco[hidden]{display:none}
-.gl-info dl{margin:0;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}
-.gl-item{background:#F5F9FD;border-radius:14px;padding:10px 14px;flex:1 1 auto;min-width:min(200px,100%);max-width:100%;box-sizing:border-box}
+.gl-info dl{margin:0;columns:2 300px;column-gap:10px}
+.gl-item{background:#F5F9FD;border-radius:14px;padding:10px 14px;box-sizing:border-box;display:inline-block;width:100%;margin:0 0 10px;break-inside:avoid;-webkit-column-break-inside:avoid;vertical-align:top}
 .gl-item dt{font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#0A4D8C;margin-bottom:3px}
 .gl-item dd{margin:0;font-size:15px;line-height:1.5;color:#33445A}
 .gl-item dd.gl-multi{white-space:pre-line}
