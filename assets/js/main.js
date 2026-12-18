@@ -1720,18 +1720,27 @@
     }).join('') : '';
     gl.hidden = false; document.body.classList.add('no-scroll');
     if (temFotos) mostraFoto(i || 0); else $('gl-cont').textContent = '';
+    iniciaPasseio();
     gl.querySelector('.gl-box').scrollTop = 0;
     setTimeout(function () { gl.querySelector('.gl-fechar').focus(); }, 30);
   }
+  // fotos passando sozinhas na janela de detalhes (para ao mexer nas setas/miniaturas e recomeça)
+  var passeio = null, semMovimento = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function iniciaPasseio() {
+    clearInterval(passeio); passeio = null;
+    if (semMovimento || !glViagem || !glViagem.fotos || glViagem.fotos.length < 2) return;
+    passeio = setInterval(function () { if (!gl.hidden && !document.hidden) mostraFoto(glI + 1); }, 4000);
+  }
   function fecharGaleria() {
+    clearInterval(passeio); passeio = null;
     gl.hidden = true;
     if (booking.hidden) document.body.classList.remove('no-scroll');
     if (glVolta && glVolta.focus) glVolta.focus();
   }
   gl.addEventListener('click', function (e) {
     if (e.target === gl || e.target.closest('[data-gl-fechar]')) { fecharGaleria(); return; }
-    var s = e.target.closest('[data-gl]'); if (s) { mostraFoto(glI + +s.getAttribute('data-gl')); return; }
-    var t = e.target.closest('[data-gl-i]'); if (t) { mostraFoto(+t.getAttribute('data-gl-i')); return; }
+    var s = e.target.closest('[data-gl]'); if (s) { mostraFoto(glI + +s.getAttribute('data-gl')); iniciaPasseio(); return; }
+    var t = e.target.closest('[data-gl-i]'); if (t) { mostraFoto(+t.getAttribute('data-gl-i')); iniciaPasseio(); return; }
     if (e.target.closest('#gl-reservar')) {
       var v = glViagem; fecharGaleria();
       if (vagasRestantes(v) === 0) window.open(waReserva() + encodeURIComponent('Olá! A excursão para ' + v.destino + ' (' + v.data + ') está esgotada no site. Quero entrar na lista de espera, caso abra uma vaga.'), '_blank', 'noopener');
@@ -1740,8 +1749,8 @@
   });
   gl.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { e.preventDefault(); fecharGaleria(); }
-    else if (e.key === 'ArrowRight') mostraFoto(glI + 1);
-    else if (e.key === 'ArrowLeft') mostraFoto(glI - 1);
+    else if (e.key === 'ArrowRight') { mostraFoto(glI + 1); iniciaPasseio(); }
+    else if (e.key === 'ArrowLeft') { mostraFoto(glI - 1); iniciaPasseio(); }
     else if (e.key === 'Tab') {
       var foc = [].filter.call(gl.querySelectorAll('button'), function (b) { return !b.hidden && b.offsetParent; });
       var a = foc[0], z = foc[foc.length - 1];
