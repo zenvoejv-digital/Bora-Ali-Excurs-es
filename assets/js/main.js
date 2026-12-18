@@ -278,7 +278,7 @@
       '<div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1">' +
       '<h3 style="font-family: \'Poppins\', sans-serif; margin: 0; font-weight: 600; font-size: 21px; color: #0F1B2D">' + esc(v.destino) + '</h3>' +
       local + '<span style="font-size: 14px; color: #55657A">' + esc(v.obs) + '</span>' + aviso +
-      '<button type="button" class="card-detalhes" data-detalhes="' + idx + '" aria-label="Ver detalhes da viagem para ' + esc(v.destino) + '">Ver detalhes: embarque, horários e serviços inclusos</button></div>' +
+      '<button type="button" class="card-detalhes" data-detalhes="' + idx + '" aria-label="Ver detalhes da viagem para ' + esc(v.destino) + '">Ver detalhes</button></div>' +
       '<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #E4EDF6; padding-top: 14px">' +
       '<div style="display: flex; flex-direction: column; line-height: 1.15"><span style="font-size: 12px; font-weight: 600; color: #55657A">por pessoa</span>' +
       '<span style="font-family: \'Poppins\', sans-serif; font-weight: 700; font-size: 22px; color: #0A4D8C; white-space: nowrap">' + brl(v.valor) + '</span></div>' +

@@ -515,8 +515,8 @@ html,body{overflow-x:clip}
 .gl-extra{display:block;font-size:13px;color:#55657A;line-height:1.35}
 .gl-linha{display:block}
 .card-topo[data-detalhes]{cursor:pointer}
-.card-detalhes{align-self:flex-start;margin-top:6px;font:inherit;font-size:14px;font-weight:700;color:#0A4D8C;background:none;border:none;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:32px}
-.card-detalhes:hover{color:#F47B20}
+.card-detalhes{align-self:flex-start;margin-top:8px;font-family:inherit;font-size:15px;font-weight:700;color:#06284D;background:#F47B20;border:none;padding:10px 18px;border-radius:999px;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;transition:background .2s,color .2s}
+.card-detalhes:hover,.card-detalhes:focus-visible{background:#06284D;color:#fff}
 .card-desc-mais{display:block;font-style:normal;font-size:12px;font-weight:700;color:#FFE2C4;margin-top:4px}
 
 /* último passo da reserva: comprovante */
