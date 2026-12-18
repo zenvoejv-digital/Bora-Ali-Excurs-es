@@ -1631,12 +1631,12 @@
   gl.innerHTML = '<div class="gl-box" role="dialog" aria-modal="true" aria-labelledby="gl-tit">' +
     '<div class="gl-top"><div style="min-width: 0"><h3 id="gl-tit"></h3><p id="gl-meta"></p></div>' +
     '<button type="button" class="gl-fechar" data-gl-fechar aria-label="Fechar fotos"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>' +
-    '<div class="gl-palco"><img id="gl-img" class="gl-foto" alt="">' +
+    '<div class="gl-corpo"><div class="gl-midia"><div class="gl-palco"><img id="gl-img" class="gl-foto" alt="">' +
     '<button type="button" class="gl-seta gl-ant" data-gl="-1" aria-label="Foto anterior"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>' +
     '<button type="button" class="gl-seta gl-prox" data-gl="1" aria-label="Próxima foto"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button>' +
     '<span id="gl-cont" aria-live="polite"></span></div>' +
-    '<div id="gl-mini" class="gl-mini"></div>' +
-    '<p id="gl-desc"></p><div id="gl-info" class="gl-info"></div>' +
+    '<div id="gl-mini" class="gl-mini"></div></div>' +
+    '<div class="gl-lado"><p id="gl-desc"></p><div id="gl-info" class="gl-info"></div></div></div>' +
     '<div class="gl-acoes"><div style="display: flex; flex-direction: column; line-height: 1.15"><span style="font-size: 12px; font-weight: 600; color: #55657A">por pessoa</span><span id="gl-preco"></span></div>' +
     '<button type="button" id="gl-reservar" class="btn">Reservar</button></div></div>';
   document.body.appendChild(gl);
@@ -1711,6 +1711,7 @@
     $('gl-desc').hidden = true;
     $('gl-info').innerHTML = infoViagem(v);
     gl.querySelector('.gl-palco').hidden = !temFotos;
+    gl.querySelector('.gl-corpo').classList.toggle('com-fotos', temFotos);
     gl.querySelector('.gl-fechar').setAttribute('aria-label', 'Fechar detalhes');
     $('gl-preco').textContent = brl(v.valor);
     var esg = vagasRestantes(v) === 0;

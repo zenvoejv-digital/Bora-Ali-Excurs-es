@@ -547,3 +547,16 @@ html,body{overflow-x:clip}
 .bk-sobre{margin:0;white-space:pre-line;background:#F5F9FD;border:1px solid #E4EDF6;border-radius:16px;padding:14px 16px;font-size:14.5px;line-height:1.55;color:#33445A}
 .bk-sobre[hidden]{display:none}
 .bk-sobre-tit{display:block;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#0A4D8C;margin-bottom:4px}
+
+/* detalhes: fotos junto das informações (lado a lado no computador) */
+.gl-corpo{display:flex;flex-direction:column;gap:14px}
+.gl-midia{display:flex;flex-direction:column;gap:10px;min-width:0}
+.gl-lado{min-width:0}
+@media (max-width:899px){.gl-palco{aspect-ratio:16/10;max-height:42vh}}
+@media (min-width:900px){
+  .gl-box{width:min(1180px,100%)}
+  .gl-corpo.com-fotos{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:18px;align-items:start}
+  .gl-corpo.com-fotos .gl-midia{position:sticky;top:0}
+  .gl-corpo.com-fotos .gl-palco{aspect-ratio:4/3}
+  .gl-corpo.com-fotos .gl-info dl{columns:1}
+}
