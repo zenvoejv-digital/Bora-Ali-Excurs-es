@@ -33,7 +33,8 @@ window.BORA_CONFIG = {
   whatsappReservas: ["5511974882023", "5511995383275"],
   maxParcelas: 12,                     // parcelas máximas no cartão de crédito (com taxa da maquininha)
   // pontos de embarque (dos posts do Instagram): "Cidade · ponto"
-  cidadesEmbarque: ["Sorocaba · Terminal SP", "Itu · Cidade Nova", "Itu · Tenda", "Salto · Rodoviária", "Indaiatuba · Rodoviária Nova", "Campinas · Largo do Pará"],
+  // formato: "cidade · ponto · rua (opcional) · horário (opcional)"; a reserva guarda só "cidade · ponto"
+  cidadesEmbarque: ["Sorocaba · Terminal SP · Rua Leopoldo Machado, 259", "Itu · Cidade Nova · Rodovia Waldomiro Corrêa de Camargo, 53", "Itu · Tenda · Avenida Nove de Julho, 897", "Salto · Rodoviária · Rua Barão do Rio Branco, 1821", "Indaiatuba · Rodoviária Nova · Rua dos Indaiás, 1791", "Campinas · Largo do Pará"],
 
   // Pix para o sinal de 50%. Deixe chave "" para não mostrar o Pix no site.
   pix: {

@@ -344,8 +344,11 @@
   // cidades de embarque
   function opcoesEmbarque(sel) {
     var lista = (viagemAtual && viagemAtual.embarques && viagemAtual.embarques.length) ? viagemAtual.embarques : (CONFIG.cidadesEmbarque || []);
+    // "cidade · ponto · rua · horário": a reserva guarda só "cidade · ponto" (como sempre); o horário aparece na opção
     return '<option value="">Selecione</option>' + lista.map(function (c) {
-      return '<option value="' + esc(c) + '"' + (c === sel ? ' selected' : '') + '>' + esc(c) + '</option>';
+      var p = String(c).split('·').map(function (x) { return x.trim(); }).filter(Boolean);
+      var val = p.slice(0, 2).join(' · '), hora = p.length > 2 && /^\d{1,2}[:h]\d{0,2}$/i.test(p[p.length - 1]) ? p[p.length - 1] : '';
+      return '<option value="' + esc(val) + '"' + (val === sel ? ' selected' : '') + '>' + esc(val + (hora ? ' · ' + hora : '')) + '</option>';
     }).join('');
   }
   $('bk-emb').innerHTML = opcoesEmbarque('');
