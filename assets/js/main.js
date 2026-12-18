@@ -273,7 +273,7 @@
       '<span style="display: inline-flex; align-items: center; gap: 8px; background: #FFFFFF; color: #0A4D8C; box-shadow: 0 2px 8px rgba(6,40,77,0.15); font-weight: 700; font-size: 14px; padding: 7px 12px; border-radius: 999px">' +
       '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>' +
       esc(v.data) + ' · ' + esc(v.dia) + '</span>' + badge + '</div>' +
-      '<p class="card-desc"><strong>Sobre a viagem</strong><span>' + esc(resumoViagem(v)) + '</span><em class="card-desc-mais">Clique para ver embarque, horários, serviços inclusos e curiosidades</em></p></div>' +
+      '<p class="card-desc"><strong>Curiosidades</strong><span>' + esc(String(v.curiosidades || '').trim() || resumoViagem(v)) + '</span><em class="card-desc-mais">Clique para ver embarque, horários e serviços inclusos</em></p></div>' +
       '<div style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px; flex-grow: 1">' +
       '<div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1">' +
       '<h3 style="font-family: \'Poppins\', sans-serif; margin: 0; font-weight: 600; font-size: 21px; color: #0F1B2D">' + esc(v.destino) + '</h3>' +
@@ -1691,8 +1691,7 @@
       linha('Crianças', esc(textoCriancas(v))) +
       (v.grupoMinimo ? linha('Grupo mínimo', 'A saída é confirmada com pelo menos ' + v.grupoMinimo + ' passageiros.') : '') +
       (rest != null ? '<div class="gl-item gl-vagas"><dt>Vagas</dt><dd>' + (rest === 0 ? 'Esgotado: entre na lista de espera.' : rest === 1 ? 'Última vaga disponível!' : 'Vagas disponíveis: ' + rest) + '</dd></div>' : '') +
-      linha('Sobre a viagem', esc(v.descricao || v.obs || ''), true) +
-      linha('Curiosidades', esc(v.curiosidades || ''), true) +
+      linha('Curiosidades', esc(v.curiosidades || v.descricao || ''), true) +
       '</dl>';
     return html;
   }
