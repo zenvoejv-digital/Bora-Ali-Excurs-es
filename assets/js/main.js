@@ -1625,12 +1625,21 @@
     var datas = v.dataIda ? (v.dataVolta ? 'Ida ' + dataLonga(v.dataIda) + ' · volta ' + dataLonga(v.dataVolta) : dataLonga(v.dataIda)) : [v.data, v.dia].filter(Boolean).join(' · ');
     var pontos = (v.embarques && v.embarques.length ? v.embarques : (CONFIG.cidadesEmbarque || []));
     var rest = vagasRestantes(v);
+    // ponto de embarque: o marcador fica só no local (cidade · ponto); rua, horário e o resto vão como extra, menor
+    var itemEmbarque = function (p) {
+      var partes = String(p).split('·').map(function (x) { return x.trim(); }).filter(Boolean);
+      var local = partes.slice(0, 2).join(' · '), extra = partes.slice(2).join(' · ');
+      return '<li><strong>' + esc(local) + '</strong>' + (extra ? '<span class="gl-extra">' + esc(extra) + '</span>' : '') + '</li>';
+    };
+    var horarios = [
+      '<span class="gl-linha"><b>Saída:</b> ' + esc(v.horarioSaida || 'horário confirmado pelo WhatsApp antes da viagem') + '</span>',
+      v.horarioRetorno ? '<span class="gl-linha"><b>Retorno previsto:</b> ' + esc(v.horarioRetorno) + '</span>' : ''
+    ].join('');
     var html = '<dl>' +
       linha('Data', esc(datas)) +
-      linha('Saída do ônibus', esc(v.horarioSaida || 'O horário de embarque é confirmado pelo WhatsApp antes da viagem.')) +
-      (v.horarioRetorno ? linha('Retorno previsto', esc(v.horarioRetorno)) : '') +
-      linha('Pontos de embarque', '<ul>' + pontos.map(function (p) { return '<li>' + esc(String(p).replace(/\s*·\s*/g, ' · ')) + '</li>'; }).join('') + '</ul>') +
       linha('Serviços inclusos na viagem', esc(v.inclusos || 'Transporte rodoviário de ida e volta.'), true) +
+      linha('Horários de saída', horarios) +
+      linha('Pontos de embarque', '<ul class="gl-pontos">' + pontos.map(itemEmbarque).join('') + '</ul>') +
       linha('Não inclui', esc(v.naoInclusos || ''), true) +
       linha('Crianças', esc(textoCriancas(v))) +
       (v.grupoMinimo ? linha('Grupo mínimo', 'A saída é confirmada com pelo menos ' + v.grupoMinimo + ' passageiros.') : '') +

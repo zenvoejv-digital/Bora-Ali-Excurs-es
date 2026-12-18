@@ -502,12 +502,15 @@ html,body{overflow-x:clip}
 
 /* detalhes da viagem (mesma janela das fotos) */
 .gl-palco[hidden]{display:none}
-.gl-info dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 22px}
-.gl-item{background:#F5F9FD;border-radius:14px;padding:10px 14px}
+.gl-info dl{margin:0;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px}
+.gl-item{background:#F5F9FD;border-radius:14px;padding:10px 14px;flex:1 1 auto;min-width:min(200px,100%);max-width:100%;box-sizing:border-box}
 .gl-item dt{font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#0A4D8C;margin-bottom:3px}
 .gl-item dd{margin:0;font-size:15px;line-height:1.5;color:#33445A}
 .gl-item dd.gl-multi{white-space:pre-line}
 .gl-item ul{margin:0;padding-left:18px}
+.gl-pontos li{margin:0 0 6px}.gl-pontos li:last-child{margin:0}.gl-pontos strong{font-weight:700;color:#0F1B2D}
+.gl-extra{display:block;font-size:13px;color:#55657A;line-height:1.35}
+.gl-linha{display:block}
 .card-topo[data-detalhes]{cursor:pointer}
 .card-detalhes{align-self:flex-start;margin-top:6px;font:inherit;font-size:14px;font-weight:700;color:#0A4D8C;background:none;border:none;padding:4px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;min-height:32px}
 .card-detalhes:hover{color:#F47B20}
