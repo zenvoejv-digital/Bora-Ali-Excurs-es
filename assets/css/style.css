@@ -508,7 +508,10 @@ html,body{overflow-x:clip}
 .gl-item dd{margin:0;font-size:15px;line-height:1.5;color:#33445A}
 .gl-item dd.gl-multi{white-space:pre-line}
 .gl-item ul{margin:0;padding-left:18px}
-.gl-pontos li{margin:0 0 6px}.gl-pontos li:last-child{margin:0}.gl-pontos strong{font-weight:700;color:#0F1B2D}
+.gl-pontos{padding-left:18px}.gl-pontos li{margin:0 0 12px}.gl-pontos li:last-child{margin:0}.gl-pontos li::marker{color:#F47B20}
+.gl-cidade{display:block;font-weight:800;color:#0F1B2D;font-size:15px}
+.gl-ponto{display:block;margin-top:4px;padding-left:10px;border-left:3px solid #F4A15E;font-family:'Poppins',sans-serif;font-weight:500;font-size:14px;color:#0A4D8C;line-height:1.35}
+.gl-ponto .gl-extra{font-family:'Inter',system-ui,sans-serif;font-weight:400}
 .gl-extra{display:block;font-size:13px;color:#55657A;line-height:1.35}
 .gl-linha{display:block}
 .card-topo[data-detalhes]{cursor:pointer}

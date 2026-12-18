@@ -1665,12 +1665,19 @@
     var datas = v.dataIda ? (v.dataVolta ? 'Ida ' + dataLonga(v.dataIda) + ' · volta ' + dataLonga(v.dataVolta) : dataLonga(v.dataIda)) : [v.data, v.dia].filter(Boolean).join(' · ');
     var pontos = (v.embarques && v.embarques.length ? v.embarques : (CONFIG.cidadesEmbarque || []));
     var rest = vagasRestantes(v);
-    // ponto de embarque: o marcador fica só no local (cidade · ponto); rua, horário e o resto vão como extra, menor
-    var itemEmbarque = function (p) {
+    // pontos de embarque agrupados por cidade: marcador só na cidade; ponto/rua em outra letra, embaixo
+    var porCidade = [], idxCidade = {};
+    pontos.forEach(function (p) {
       var partes = String(p).split('·').map(function (x) { return x.trim(); }).filter(Boolean);
-      var local = partes.slice(0, 2).join(' · '), extra = partes.slice(2).join(' · ');
-      return '<li><strong>' + esc(local) + '</strong>' + (extra ? '<span class="gl-extra">' + esc(extra) + '</span>' : '') + '</li>';
-    };
+      var cid = partes[0] || '', resto = partes.slice(1);
+      if (!(cid in idxCidade)) { idxCidade[cid] = porCidade.length; porCidade.push({ cidade: cid, locais: [] }); }
+      if (resto.length) porCidade[idxCidade[cid]].locais.push({ ponto: resto[0], extra: resto.slice(1).join(' · ') });
+    });
+    var listaEmbarque = '<ul class="gl-pontos">' + porCidade.map(function (g) {
+      return '<li><strong class="gl-cidade">' + esc(g.cidade) + '</strong>' + g.locais.map(function (l) {
+        return '<span class="gl-ponto">' + esc(l.ponto) + (l.extra ? '<span class="gl-extra">' + esc(l.extra) + '</span>' : '') + '</span>';
+      }).join('') + '</li>';
+    }).join('') + '</ul>';
     var horarios = [
       '<span class="gl-linha"><b>Saída:</b> ' + esc(v.horarioSaida || 'horário confirmado pelo WhatsApp antes da viagem') + '</span>',
       v.horarioRetorno ? '<span class="gl-linha"><b>Retorno previsto:</b> ' + esc(v.horarioRetorno) + '</span>' : ''
@@ -1679,7 +1686,7 @@
       linha('Data', esc(datas)) +
       linha('Serviços inclusos na viagem', esc(v.inclusos || 'Transporte rodoviário de ida e volta.'), true) +
       linha('Horários de saída', horarios) +
-      linha('Pontos de embarque', '<ul class="gl-pontos">' + pontos.map(itemEmbarque).join('') + '</ul>') +
+      linha('Pontos de embarque', listaEmbarque) +
       linha('Não inclui', esc(v.naoInclusos || ''), true) +
       linha('Crianças', esc(textoCriancas(v))) +
       (v.grupoMinimo ? linha('Grupo mínimo', 'A saída é confirmada com pelo menos ' + v.grupoMinimo + ' passageiros.') : '') +
