@@ -635,7 +635,10 @@
     $('bk-i-onde').textContent = v.local || v.destino;
     $('bk-i-saida').textContent = cidadesDeEmbarque(v) || 'Combinar no WhatsApp';
     $('bk-i-obs').textContent = v.obs || '';
-    $('bk-desc').textContent = resumoViagem(v); $('bk-desc').hidden = false;
+    // "Sobre a viagem" (editável no CRM) na tela de reserva
+    var sobre = String(v.descricao || '').trim() || resumoViagem(v);
+    $('bk-desc').innerHTML = sobre ? '<strong class="bk-sobre-tit">Sobre a viagem</strong>' + esc(sobre) : '';
+    $('bk-desc').hidden = !sobre;
     montaHero(v);
     if ($('bk-atendente')) {
       $('bk-atendente').innerHTML = '<option value="">Ainda não falei com ninguém</option>' +
@@ -1694,7 +1697,8 @@
       linha('Crianças', esc(textoCriancas(v))) +
       (v.grupoMinimo ? linha('Grupo mínimo', 'A saída é confirmada com pelo menos ' + v.grupoMinimo + ' passageiros.') : '') +
       (rest != null ? '<div class="gl-item gl-vagas"><dt>Vagas</dt><dd>' + (rest === 0 ? 'Esgotado: entre na lista de espera.' : rest === 1 ? 'Última vaga disponível!' : 'Vagas disponíveis: ' + rest) + '</dd></div>' : '') +
-      linha('Curiosidades', esc(v.curiosidades || v.descricao || ''), true) +
+      linha('Sobre a viagem', esc(v.descricao || ''), true) +
+      linha('Curiosidades', esc(v.curiosidades || ''), true) +
       '</dl>';
     return html;
   }

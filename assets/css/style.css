@@ -543,3 +543,6 @@ html,body{overflow-x:clip}
 .car-restante span{font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#7A3608}
 .car-restante strong{font-family:'Poppins',sans-serif;font-size:22px;color:#B4520A}
 .car-restante small{font-size:13px;line-height:1.4;color:#55657A}
+
+#bk-desc{white-space:pre-line}
+.bk-sobre-tit{display:block;font-size:12px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#FFB77A;margin-bottom:2px}
