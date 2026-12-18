@@ -534,3 +534,9 @@ html,body{overflow-x:clip}
 .gl-item.gl-vagas{background:#FDECEC;border:1.5px solid #E14B4B}
 .gl-item.gl-vagas dt{color:#B42318}
 .gl-item.gl-vagas dd{color:#B42318;font-weight:800;font-size:16px}
+
+/* Minhas reservas: restante a pagar */
+.car-restante{display:flex;flex-direction:column;gap:2px;background:#FFF8F1;border:1.5px solid #F47B20;border-radius:14px;padding:10px 14px;margin:6px 0 4px}
+.car-restante span{font-size:12px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#7A3608}
+.car-restante strong{font-family:'Poppins',sans-serif;font-size:22px;color:#B4520A}
+.car-restante small{font-size:13px;line-height:1.4;color:#55657A}
