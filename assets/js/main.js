@@ -268,16 +268,17 @@
       : (ART.SCENES[v.cena] || GENERIC_SCENE);
     var local = v.local ? '<span class="card-local"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>' + esc(v.local) + '</span>' : '';
     return '<article class="card ' + cat.anim + '" style="border: 1px solid #E4EDF6; border-radius: 22px; overflow: hidden; display: flex; flex-direction: column; background: #FFFFFF">' +
-      '<div class="card-topo' + (fotos.length ? ' tem-foto' : '') + '" style="position: relative; height: ' + (fotos.length ? 176 : 128) + 'px; background: #E2F1FC; overflow: hidden">' + topo +
+      '<div class="card-topo' + (fotos.length ? ' tem-foto' : '') + '" data-detalhes="' + idx + '" style="position: relative; height: ' + (fotos.length ? 176 : 128) + 'px; background: #E2F1FC; overflow: hidden">' + topo +
       '<div style="position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none">' +
       '<span style="display: inline-flex; align-items: center; gap: 8px; background: #FFFFFF; color: #0A4D8C; box-shadow: 0 2px 8px rgba(6,40,77,0.15); font-weight: 700; font-size: 14px; padding: 7px 12px; border-radius: 999px">' +
       '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>' +
       esc(v.data) + ' · ' + esc(v.dia) + '</span>' + badge + '</div>' +
-      '<p class="card-desc"><strong>Sobre a viagem</strong><span>' + esc(resumoViagem(v)) + '</span></p></div>' +
+      '<p class="card-desc"><strong>Sobre a viagem</strong><span>' + esc(resumoViagem(v)) + '</span><em class="card-desc-mais">Clique para ver embarque, horários e tudo o que inclui</em></p></div>' +
       '<div style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px; flex-grow: 1">' +
       '<div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1">' +
       '<h3 style="font-family: \'Poppins\', sans-serif; margin: 0; font-weight: 600; font-size: 21px; color: #0F1B2D">' + esc(v.destino) + '</h3>' +
-      local + '<span style="font-size: 14px; color: #55657A">' + esc(v.obs) + '</span>' + aviso + '</div>' +
+      local + '<span style="font-size: 14px; color: #55657A">' + esc(v.obs) + '</span>' + aviso +
+      '<button type="button" class="card-detalhes" data-detalhes="' + idx + '" aria-label="Ver detalhes da viagem para ' + esc(v.destino) + '">Ver detalhes: embarque, horários e o que inclui</button></div>' +
       '<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #E4EDF6; padding-top: 14px">' +
       '<div style="display: flex; flex-direction: column; line-height: 1.15"><span style="font-size: 12px; font-weight: 600; color: #55657A">por pessoa</span>' +
       '<span style="font-family: \'Poppins\', sans-serif; font-weight: 700; font-size: 22px; color: #0A4D8C; white-space: nowrap">' + brl(v.valor) + '</span></div>' +
@@ -705,6 +706,8 @@
   $('trip-sections').addEventListener('click', function (e) {
     var g = e.target.closest('[data-fotos]');
     if (g) { abrirGaleria(VIAGENS[+g.getAttribute('data-fotos')], 0, g); return; }
+    var dt = e.target.closest('[data-detalhes]');
+    if (dt) { abrirGaleria(VIAGENS[+dt.getAttribute('data-detalhes')], 0, dt); return; }
     var b = e.target.closest('[data-reservar]');
     if (b) { openBooking(VIAGENS[+b.getAttribute('data-reservar')]); return; }
     var w = e.target.closest('[data-espera]');
@@ -1108,12 +1111,52 @@
   function zeraAnexo() {
     $('bk-anexo-btn').style.opacity = ''; $('bk-anexo-btn').style.pointerEvents = '';
     $('bk-anexo-txt').textContent = 'Já paguei: anexar o comprovante';
-    $('bk-anexo-msg').textContent = 'Anexe a foto (print) ou o PDF do comprovante do Pix: a sua reserva é confirmada na hora, sem sair desta página.';
+    $('bk-anexo-msg').textContent = 'Foto (print) ou PDF do comprovante do Pix ou do cartão: a sua reserva é confirmada na hora, sem sair desta página.';
+    $('bk-comp-box').classList.remove('feito');
     $('bk-anexo-msg').style.color = '';
     $('bk-contrato').hidden = true; $('bk-anexo-file').value = '';
   }
-  $('bk-anexo-file').addEventListener('change', function () {
-    var file = this.files && this.files[0], st = sinalAtual;
+  $('bk-anexo-file').addEventListener('change', function () { processarAnexo(this.files && this.files[0]); });
+  // arrastar, colar (Ctrl+V / botão) ou tocar na área: tudo cai no mesmo envio
+  var drop = $('bk-drop');
+  drop.addEventListener('click', function () { $('bk-anexo-file').click(); });
+  drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('bk-anexo-file').click(); } });
+  ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('sobre'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove('sobre'); }); });
+  drop.addEventListener('drop', function (e) { e.preventDefault(); var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]; if (f) processarAnexo(f); });
+  function arquivoDoClipboard(itens) {
+    for (var i = 0; itens && i < itens.length; i++) {
+      var it = itens[i];
+      if (it.kind === 'file' && (/^image\//.test(it.type) || it.type === 'application/pdf')) return it.getAsFile();
+    }
+    return null;
+  }
+  document.addEventListener('paste', function (e) {
+    if (booking.hidden || $('bk-done').hidden || !sinalAtual) return;
+    var f = arquivoDoClipboard(e.clipboardData && e.clipboardData.items);
+    if (f) { e.preventDefault(); processarAnexo(f); }
+  });
+  // botão "Colar": navegadores que deixam ler a imagem copiada (Chrome, Edge, Safari)
+  if (navigator.clipboard && navigator.clipboard.read && window.ClipboardItem) {
+    $('bk-colar').hidden = false;
+    $('bk-colar').addEventListener('click', function () {
+      navigator.clipboard.read().then(function (itens) {
+        for (var i = 0; i < itens.length; i++) {
+          var tipo = itens[i].types.filter(function (t) { return /^image\//.test(t) || t === 'application/pdf'; })[0];
+          if (tipo) return itens[i].getType(tipo).then(function (blob) {
+            processarAnexo(new File([blob], 'comprovante-colado.' + (tipo === 'application/pdf' ? 'pdf' : (tipo.split('/')[1] || 'png')), { type: tipo }));
+          });
+        }
+        $('bk-anexo-msg').textContent = 'Não há imagem copiada. Tire um print do comprovante, copie e toque em colar de novo, ou anexe o arquivo.';
+        $('bk-anexo-msg').style.color = '#8A1C1C';
+      }).catch(function () {
+        $('bk-anexo-msg').textContent = 'O navegador não deixou colar. Anexe o arquivo ou use Ctrl+V.';
+        $('bk-anexo-msg').style.color = '#8A1C1C';
+      });
+    });
+  }
+  function processarAnexo(file) {
+    var st = sinalAtual;
     if (!file || !st) return;
     var btn = $('bk-anexo-btn'), msg = $('bk-anexo-msg');
     btn.style.opacity = '.7'; btn.style.pointerEvents = 'none';
@@ -1128,12 +1171,13 @@
     enviarComprovante(st.codigo, st.k, file).then(function (r) {
       if (!r || !r.ok) { fim(MOTIVOS_ANEXO[r && r.motivo] || 'Não conseguimos enviar agora. Tente de novo ou mande pelo WhatsApp.', true); return; }
       atualizaSinal({ status: r.status || 'Sinal pago', ct: r.contrato || '' });
-      fim('Comprovante recebido ✓ Sua vaga está garantida. A Bora Ali confere o Pix e manda a confirmação no WhatsApp.', false);
+      fim('Comprovante recebido ✓ Reserva confirmada: ' + (r.status === 'Pago' ? 'paga' : 'sinal pago') + '. A Bora Ali confere o pagamento e manda a confirmação no WhatsApp.', false);
+      $('bk-comp-box').classList.add('feito');
       if (r.contrato) { $('bk-contrato').href = r.contrato; $('bk-contrato').hidden = false; }
     }).catch(function (e) {
       fim(MOTIVOS_ANEXO[e && e.message] || 'Sem conexão agora. Tente de novo ou mande pelo WhatsApp.', true);
     });
-  });
+  }
 
   // ---------- SINAL: prazo do link de pagamento, contador e confirmação automática ----------
   var sinalAtual = null, sinalTimer = null, sinalPoll = null;
@@ -1546,7 +1590,7 @@
     '<button type="button" class="gl-seta gl-prox" data-gl="1" aria-label="Próxima foto"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"></path></svg></button>' +
     '<span id="gl-cont" aria-live="polite"></span></div>' +
     '<div id="gl-mini" class="gl-mini"></div>' +
-    '<p id="gl-desc"></p>' +
+    '<p id="gl-desc"></p><div id="gl-info" class="gl-info"></div>' +
     '<div class="gl-acoes"><div style="display: flex; flex-direction: column; line-height: 1.15"><span style="font-size: 12px; font-weight: 600; color: #55657A">por pessoa</span><span id="gl-preco"></span></div>' +
     '<button type="button" id="gl-reservar" class="btn">Reservar</button></div></div>';
   document.body.appendChild(gl);
@@ -1560,20 +1604,61 @@
     gl.querySelectorAll('.gl-seta').forEach(function (b) { b.hidden = n < 2; });
     gl.querySelectorAll('[data-gl-i]').forEach(function (b, k) { b.setAttribute('aria-current', k === glI ? 'true' : 'false'); });
   }
+  // ---------- detalhes da viagem: tudo o que está cadastrado no CRM ----------
+  var DIAS_SEM = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+  function dataLonga(iso) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); if (!m) return '';
+    var d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return m[3] + '/' + m[2] + ' (' + DIAS_SEM[d.getDay()] + ')';
+  }
+  function textoCriancas(v) {
+    var c = v.criancas || {}, ate = c.isentaAte != null && c.isentaAte !== '' ? +c.isentaAte : ISENTA_ATE, l = [];
+    if (ate >= 0) l.push('Até ' + ate + (ate === 1 ? ' ano' : ' anos') + ' não paga (no colo).');
+    (c.faixas || []).forEach(function (f) { l.push('De ' + f.de + ' a ' + f.ate + ' anos: ' + (f.percentual != null ? f.percentual + '% do valor' : brl(+f.valor || 0)) + '.'); });
+    if (c.aviso) l.push(String(c.aviso));
+    return l.join(' ');
+  }
+  function infoViagem(v) {
+    var linha = function (rot, val, multi) {
+      return val ? '<div class="gl-item"><dt>' + rot + '</dt><dd' + (multi ? ' class="gl-multi"' : '') + '>' + val + '</dd></div>' : '';
+    };
+    var datas = v.dataIda ? (v.dataVolta ? 'Ida ' + dataLonga(v.dataIda) + ' · volta ' + dataLonga(v.dataVolta) : dataLonga(v.dataIda)) : [v.data, v.dia].filter(Boolean).join(' · ');
+    var pontos = (v.embarques && v.embarques.length ? v.embarques : (CONFIG.cidadesEmbarque || []));
+    var rest = vagasRestantes(v);
+    var html = '<dl>' +
+      linha('Data', esc(datas)) +
+      linha('Saída do ônibus', esc(v.horarioSaida || 'O horário de embarque é confirmado pelo WhatsApp antes da viagem.')) +
+      (v.horarioRetorno ? linha('Retorno previsto', esc(v.horarioRetorno)) : '') +
+      linha('Onde fica', esc(v.local || '')) +
+      linha('Pontos de embarque', '<ul>' + pontos.map(function (p) { return '<li>' + esc(String(p).replace(/\s*·\s*/g, ' · ')) + '</li>'; }).join('') + '</ul>') +
+      linha('Sobre a viagem', esc(v.descricao || v.obs || ''), true) +
+      linha('O que inclui', esc(v.inclusos || 'Transporte rodoviário de ida e volta.'), true) +
+      linha('Não inclui', esc(v.naoInclusos || ''), true) +
+      linha('Crianças', esc(textoCriancas(v))) +
+      (v.grupoMinimo ? linha('Grupo mínimo', 'A saída é confirmada com pelo menos ' + v.grupoMinimo + ' passageiros.') : '') +
+      (rest != null ? linha('Vagas', rest === 0 ? 'Esgotado: entre na lista de espera.' : rest <= AVISO_VAGAS ? '<strong style="color:#B4520A">' + (rest === 1 ? 'Última vaga!' : 'Restam ' + rest + ' vagas') + '</strong>' : 'Vagas disponíveis') : '') +
+      '</dl>';
+    return html;
+  }
   function abrirGaleria(v, i, origem) {
-    if (!v || !v.fotos || !v.fotos.length) return;
+    if (!v) return;
+    var temFotos = !!(v.fotos && v.fotos.length);
     glViagem = v; glVolta = origem || document.activeElement;
     $('gl-tit').textContent = v.destino;
     $('gl-meta').textContent = [v.data, v.dia, v.local].filter(Boolean).join(' · ');
-    $('gl-desc').textContent = v.descricao || ''; $('gl-desc').hidden = !v.descricao;
+    $('gl-desc').hidden = true;
+    $('gl-info').innerHTML = infoViagem(v);
+    gl.querySelector('.gl-palco').hidden = !temFotos;
+    gl.querySelector('.gl-fechar').setAttribute('aria-label', 'Fechar detalhes');
     $('gl-preco').textContent = brl(v.valor);
     var esg = vagasRestantes(v) === 0;
     $('gl-reservar').textContent = esg ? 'Lista de espera' : 'Reservar';
-    $('gl-mini').innerHTML = v.fotos.length > 1 ? v.fotos.map(function (u, k) {
+    $('gl-mini').innerHTML = temFotos && v.fotos.length > 1 ? v.fotos.map(function (u, k) {
       return '<button type="button" data-gl-i="' + k + '" aria-label="Ver foto ' + (k + 1) + '"><img class="gl-foto" src="' + esc(u) + '" alt="" loading="lazy"></button>';
     }).join('') : '';
     gl.hidden = false; document.body.classList.add('no-scroll');
-    mostraFoto(i || 0);
+    if (temFotos) mostraFoto(i || 0); else $('gl-cont').textContent = '';
+    gl.querySelector('.gl-box').scrollTop = 0;
     setTimeout(function () { gl.querySelector('.gl-fechar').focus(); }, 30);
   }
   function fecharGaleria() {
@@ -1672,6 +1757,10 @@
             embarques: v.embarques !== undefined ? lista(v.embarques) : (b.embarques || []),
             fotos: lista(v.fotos).filter(function (u) { return /^https:\/\//i.test(u); }).slice(0, 5),
             descricao: v.descricao !== undefined ? String(v.descricao || '') : (b.descricao || ''),
+            inclusos: String(v.inclusos || b.inclusos || ''), naoInclusos: String(v.naoInclusos || b.naoInclusos || ''),
+            grupoMinimo: +v.grupoMinimo || b.grupoMinimo || null,
+            horarioSaida: String(v.horarioSaida || b.horarioSaida || ''), horarioRetorno: String(v.horarioRetorno || b.horarioRetorno || ''),
+            dataIda: String(v.dataIda || ''), dataVolta: String(v.dataVolta || ''),
             criancas: cri, soTransporte: b.soTransporte };
         });
         MESES = meses;

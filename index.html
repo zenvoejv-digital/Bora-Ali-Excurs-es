@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=12">
+<link rel="stylesheet" href="/assets/css/style.css?v=13">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -439,16 +439,26 @@ Agendar pelo WhatsApp
 <textarea id="bk-pix-code" class="f-input" rows="3" readonly style="font-family: ui-monospace, monospace; font-size: 13px; resize: none"></textarea>
 <button type="button" id="bk-copy" class="btn" style="font-family: inherit; border: none; cursor: pointer; background: #F47B20; color: #06284D; font-weight: 800; font-size: 16px; padding: 12px 20px; border-radius: 999px; min-height: 48px">Copiar código Pix</button>
 <span class="f-hint" style="margin: 0">No app do banco, escolha <strong>Pix › Copia e cola</strong>. Chave: <span id="bk-pix-key"></span></span>
-<div id="bk-anexo" style="display: flex; flex-direction: column; gap: 8px">
-<label id="bk-anexo-btn" for="bk-anexo-file" class="btn" style="font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; background: #0A4D8C; color: #FFFFFF; padding: 12px 20px; border-radius: 999px; min-height: 48px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1 12.2 20.3a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span id="bk-anexo-txt">Já paguei: anexar o comprovante</span></label>
-<input type="file" id="bk-anexo-file" accept="image/*,application/pdf" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none">
-<span id="bk-anexo-msg" class="f-hint" role="status" style="margin: 0">Anexe a foto (print) ou o PDF do comprovante do Pix: a sua reserva é confirmada na hora, sem sair desta página.</span>
-<a id="bk-contrato" hidden class="btn" href="#" target="_blank" rel="noopener" style="font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; text-decoration: none; background: #F47B20; color: #06284D; padding: 12px 20px; border-radius: 999px; min-height: 48px">Assinar o contrato da viagem</a>
-</div>
-<a id="bk-comprovante" class="btn" href="#" target="_blank" rel="noopener" style="font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 14px; text-decoration: none; background: transparent; color: #0A4D8C; border: 2px solid #25D366; padding: 10px 18px; border-radius: 999px; min-height: 44px">Prefiro enviar o comprovante pelo WhatsApp</a>
 <span id="bk-pix-demo" hidden style="align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: #7A3608; background: #FFE2C4; padding: 4px 10px; border-radius: 999px">DEMONSTRAÇÃO · chave Pix fictícia</span>
 </div>
 <div id="bk-pix-none" hidden style="background: #EEF5FC; border-radius: 18px; padding: 18px; font-size: 15px; line-height: 1.55; color: #33445A"><span id="bk-none-o-que">O sinal é de</span> <strong id="bk-done-sinal2"></strong>. A Bora Ali envia os dados para pagamento pelo WhatsApp.</div>
+<section id="bk-comp-box" class="comp-box" aria-labelledby="bk-comp-tit">
+<span class="comp-passo">Último passo</span>
+<h4 id="bk-comp-tit">Pagou? Envie o comprovante para confirmar a reserva</h4>
+<p class="comp-sub">Anexe, arraste ou <strong>cole</strong> o print ou o PDF do comprovante (Pix ou cartão). A reserva é confirmada na hora e a Bora Ali recebe o comprovante direto, sem precisar mandar no WhatsApp.</p>
+<div id="bk-drop" class="comp-drop" tabindex="0" role="button" aria-describedby="bk-anexo-msg">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+<span class="comp-drop-txt">Toque para escolher o arquivo<br><small>ou arraste aqui · no computador, Ctrl+V cola o print</small></span>
+</div>
+<button type="button" id="bk-colar" class="btn comp-colar" hidden>Colar comprovante copiado</button>
+<div id="bk-anexo" style="display: flex; flex-direction: column; gap: 8px">
+<label id="bk-anexo-btn" for="bk-anexo-file" class="btn" style="font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; background: #0A4D8C; color: #FFFFFF; padding: 12px 20px; border-radius: 999px; min-height: 48px"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.4 11.1 12.2 20.3a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"/></svg><span id="bk-anexo-txt">Já paguei: anexar o comprovante</span></label>
+<input type="file" id="bk-anexo-file" accept="image/*,application/pdf" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none">
+<span id="bk-anexo-msg" class="f-hint" role="status" style="margin: 0">Foto (print) ou PDF do comprovante do Pix ou do cartão: a sua reserva é confirmada na hora, sem sair desta página.</span>
+<a id="bk-contrato" hidden class="btn" href="#" target="_blank" rel="noopener" style="font-family: inherit; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 800; font-size: 16px; text-decoration: none; background: #F47B20; color: #06284D; padding: 12px 20px; border-radius: 999px; min-height: 48px">Assinar o contrato da viagem</a>
+</div>
+<a id="bk-comprovante" class="btn" href="#" target="_blank" rel="noopener" style="font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 14px; text-decoration: none; background: transparent; color: #0A4D8C; border: 2px solid #25D366; padding: 10px 18px; border-radius: 999px; min-height: 44px">Prefiro enviar o comprovante pelo WhatsApp</a>
+</section>
 
 <div style="display: flex; flex-direction: column; gap: 8px">
 <span style="font-weight: 700; font-size: 15px; color: #0F1B2D">Próximos passos</span>
@@ -495,7 +505,7 @@ Agendar pelo WhatsApp
 <script src="/assets/js/data.js?v=11"></script>
 <script src="/assets/js/art.js"></script>
 <script src="/assets/js/autorizacao.js"></script>
-<script src="/assets/js/main.js?v=11"></script>
+<script src="/assets/js/main.js?v=12"></script>
 <script src="/assets/js/orcamento.js?v=2"></script>
 </body>
 </html>
