@@ -273,12 +273,12 @@
       '<span style="display: inline-flex; align-items: center; gap: 8px; background: #FFFFFF; color: #0A4D8C; box-shadow: 0 2px 8px rgba(6,40,77,0.15); font-weight: 700; font-size: 14px; padding: 7px 12px; border-radius: 999px">' +
       '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg>' +
       esc(v.data) + ' · ' + esc(v.dia) + '</span>' + badge + '</div>' +
-      '<p class="card-desc"><strong>Sobre a viagem</strong><span>' + esc(resumoViagem(v)) + '</span><em class="card-desc-mais">Clique para ver embarque, horários e tudo o que inclui</em></p></div>' +
+      '<p class="card-desc"><strong>Sobre a viagem</strong><span>' + esc(resumoViagem(v)) + '</span><em class="card-desc-mais">Clique para ver embarque, horários, serviços inclusos e curiosidades</em></p></div>' +
       '<div style="padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 16px; flex-grow: 1">' +
       '<div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1">' +
       '<h3 style="font-family: \'Poppins\', sans-serif; margin: 0; font-weight: 600; font-size: 21px; color: #0F1B2D">' + esc(v.destino) + '</h3>' +
       local + '<span style="font-size: 14px; color: #55657A">' + esc(v.obs) + '</span>' + aviso +
-      '<button type="button" class="card-detalhes" data-detalhes="' + idx + '" aria-label="Ver detalhes da viagem para ' + esc(v.destino) + '">Ver detalhes: embarque, horários e o que inclui</button></div>' +
+      '<button type="button" class="card-detalhes" data-detalhes="' + idx + '" aria-label="Ver detalhes da viagem para ' + esc(v.destino) + '">Ver detalhes: embarque, horários e serviços inclusos</button></div>' +
       '<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #E4EDF6; padding-top: 14px">' +
       '<div style="display: flex; flex-direction: column; line-height: 1.15"><span style="font-size: 12px; font-weight: 600; color: #55657A">por pessoa</span>' +
       '<span style="font-family: \'Poppins\', sans-serif; font-weight: 700; font-size: 22px; color: #0A4D8C; white-space: nowrap">' + brl(v.valor) + '</span></div>' +
@@ -1629,14 +1629,14 @@
       linha('Data', esc(datas)) +
       linha('Saída do ônibus', esc(v.horarioSaida || 'O horário de embarque é confirmado pelo WhatsApp antes da viagem.')) +
       (v.horarioRetorno ? linha('Retorno previsto', esc(v.horarioRetorno)) : '') +
-      linha('Onde fica', esc(v.local || '')) +
       linha('Pontos de embarque', '<ul>' + pontos.map(function (p) { return '<li>' + esc(String(p).replace(/\s*·\s*/g, ' · ')) + '</li>'; }).join('') + '</ul>') +
-      linha('Sobre a viagem', esc(v.descricao || v.obs || ''), true) +
-      linha('O que inclui', esc(v.inclusos || 'Transporte rodoviário de ida e volta.'), true) +
+      linha('Serviços inclusos na viagem', esc(v.inclusos || 'Transporte rodoviário de ida e volta.'), true) +
       linha('Não inclui', esc(v.naoInclusos || ''), true) +
       linha('Crianças', esc(textoCriancas(v))) +
       (v.grupoMinimo ? linha('Grupo mínimo', 'A saída é confirmada com pelo menos ' + v.grupoMinimo + ' passageiros.') : '') +
       (rest != null ? linha('Vagas', rest === 0 ? 'Esgotado: entre na lista de espera.' : rest <= AVISO_VAGAS ? '<strong style="color:#B4520A">' + (rest === 1 ? 'Última vaga!' : 'Restam ' + rest + ' vagas') + '</strong>' : 'Vagas disponíveis') : '') +
+      linha('Sobre a viagem', esc(v.descricao || v.obs || ''), true) +
+      linha('Curiosidades', esc(v.curiosidades || ''), true) +
       '</dl>';
     return html;
   }
@@ -1759,6 +1759,7 @@
             descricao: v.descricao !== undefined ? String(v.descricao || '') : (b.descricao || ''),
             inclusos: String(v.inclusos || b.inclusos || ''), naoInclusos: String(v.naoInclusos || b.naoInclusos || ''),
             grupoMinimo: +v.grupoMinimo || b.grupoMinimo || null,
+            curiosidades: String(v.curiosidades || b.curiosidades || ''),
             horarioSaida: String(v.horarioSaida || b.horarioSaida || ''), horarioRetorno: String(v.horarioRetorno || b.horarioRetorno || ''),
             dataIda: String(v.dataIda || ''), dataVolta: String(v.dataVolta || ''),
             criancas: cri, soTransporte: b.soTransporte };
