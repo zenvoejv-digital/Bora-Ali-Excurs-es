@@ -1643,7 +1643,7 @@
       linha('Não inclui', esc(v.naoInclusos || ''), true) +
       linha('Crianças', esc(textoCriancas(v))) +
       (v.grupoMinimo ? linha('Grupo mínimo', 'A saída é confirmada com pelo menos ' + v.grupoMinimo + ' passageiros.') : '') +
-      (rest != null ? linha('Vagas', rest === 0 ? 'Esgotado: entre na lista de espera.' : rest <= AVISO_VAGAS ? '<strong style="color:#B4520A">' + (rest === 1 ? 'Última vaga!' : 'Restam ' + rest + ' vagas') + '</strong>' : 'Vagas disponíveis') : '') +
+      (rest != null ? '<div class="gl-item gl-vagas"><dt>Vagas</dt><dd>' + (rest === 0 ? 'Esgotado: entre na lista de espera.' : rest === 1 ? 'Última vaga disponível!' : 'Vagas disponíveis: ' + rest) + '</dd></div>' : '') +
       linha('Sobre a viagem', esc(v.descricao || v.obs || ''), true) +
       linha('Curiosidades', esc(v.curiosidades || ''), true) +
       '</dl>';

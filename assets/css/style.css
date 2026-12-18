@@ -530,3 +530,7 @@ html,body{overflow-x:clip}
 .comp-colar{font-family:inherit;cursor:pointer;border:2px solid #0A4D8C;background:#fff;color:#0A4D8C;font-weight:800;font-size:15px;padding:10px 18px;border-radius:999px;min-height:44px}
 .comp-colar[hidden]{display:none}
 @media (hover:none){.comp-drop{display:none}}
+
+.gl-item.gl-vagas{background:#FDECEC;border:1.5px solid #E14B4B}
+.gl-item.gl-vagas dt{color:#B42318}
+.gl-item.gl-vagas dd{color:#B42318;font-weight:800;font-size:16px}
