@@ -11,6 +11,8 @@ var STATUS = ['Aguardando sinal', 'Sinal pago', 'Pago', 'Prazo vencido', 'Cancel
 // SINAL: o prazo do sinal é o prazo do link de pagamento. Passou do prazo sem pagar, a reserva vira "Prazo vencido" e a vaga volta para o site.
 var PRAZO_SINAL_HORAS = 24;
 var LIBERAR_VAGA_AO_VENCER = true;
+// O CRM vence os prazos (sinal e quitação) e o gestor decide o que fazer: a planilha não vence nem cancela sozinha.
+var CRM_CUIDA_DOS_PRAZOS = true;
 // ANIVERSARIANTE DO MÊS: desconto com condições combinadas no WhatsApp.
 // Se quiser citar um valor na mensagem, escreva aqui (ex.: '10% de desconto'); vazio = "um desconto especial".
 var DESCONTO_ANIVERSARIO = '10%';   // o site já aplica sozinho no valor de quem faz aniversário no mês do passeio
@@ -392,6 +394,22 @@ function comandoDoCrm_(d) {
     var chaves = {};
     (d.codigos || []).slice(0, 500).forEach(function (c) { c = String(c || ''); if (/^BA-[A-Z0-9]{4,8}$/.test(c)) chaves[c] = chaveContrato_(c); });
     return { ok: true, chaves: chaves };
+  }
+  // novo prazo dado no CRM (sinal ou quitação): a cópia fica igual ao CRM
+  if (d.acao === 'prazo') {
+    var codP = String(d.codigo || '');
+    if (!/^BA-[A-Z0-9]{4,8}$/.test(codP)) return { ok: false, erro: 'dados inválidos' };
+    garantirColunasReservas_();
+    var shP = SpreadsheetApp.getActive().getSheetByName(ABA_RESERVAS);
+    if (!shP || shP.getLastRow() < 2) return { ok: false, erro: 'sem reservas' };
+    var sinalP = d.sinal ? new Date(d.sinal) : null, quitarP = d.quitar ? new Date(d.quitar) : null, achouP = false;
+    shP.getRange(2, 1, shP.getLastRow() - 1, 7).getValues().forEach(function (l, i) {
+      if (l[1] !== codP) return;
+      achouP = true;
+      if (sinalP && !isNaN(sinalP)) shP.getRange(i + 2, COL_PRAZO).setValue(sinalP).setNumberFormat('dd/mm/yyyy hh:mm');
+      if (quitarP && !isNaN(quitarP) && /^Contratante/.test(l[6])) shP.getRange(i + 2, COL_QUITAR).setValue(quitarP).setNumberFormat('dd/mm/yyyy');
+    });
+    return { ok: achouP };
   }
   // cópia de segurança: contrato assinado e comprovante recebidos no CRM
   if (d.acao === 'anotar') {
@@ -1194,14 +1212,14 @@ function conferirPagamentos(silencioso) {
       if (pg) { marcarSinalPago_(codigo, pg.transaction_amount, pg.date_approved); res.pagos.push(codigo); return; }
     }
     var prazo = l[COL_PRAZO - 1];
-    if (LIBERAR_VAGA_AO_VENCER && prazo instanceof Date && prazo < agora) {
+    if (!CRM_CUIDA_DOS_PRAZOS && LIBERAR_VAGA_AO_VENCER && prazo instanceof Date && prazo < agora) {
       dados.forEach(function (o, k) { if (o[1] === codigo && o[2] === 'Aguardando sinal') sh.getRange(k + 2, 3).setValue('Prazo vencido'); });
       res.vencidos.push(codigo);
     }
   });
   // QUITAÇÃO: só pagou o sinal e passou do prazo de quitação → cancela e libera a vaga
   res.cancelados = [];
-  try { garantirColunasReservas_(); migrarPrazosQuitacao_(sh); res.cancelados = cancelarNaoQuitadas_(sh, agora); } catch (e) { /* tenta de novo na próxima conferência */ }
+  try { garantirColunasReservas_(); migrarPrazosQuitacao_(sh); if (!CRM_CUIDA_DOS_PRAZOS) res.cancelados = cancelarNaoQuitadas_(sh, agora); } catch (e) { /* tenta de novo na próxima conferência */ }
   try { res.comprovantes = sincronizarComprovantesPasta_(); } catch (e) { Logger.log('comprovantes: ' + e); }
   try { lerComprovantesPendentes_(sh); } catch (e) { Logger.log('leitura de comprovantes: ' + e); }
   try { res.contratos = sincronizarContratosPasta_(sh); } catch (e) { Logger.log('contratos da pasta: ' + e); }

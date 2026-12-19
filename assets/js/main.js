@@ -1210,6 +1210,8 @@
     };
     enviarComprovante(st.codigo, st.k, file, st.quitar ? 'total' : 'sinal').then(function (r) {
       if (!r || !r.ok) { fim(MOTIVOS_ANEXO[r && r.motivo] || 'Não conseguimos enviar agora. Tente de novo ou mande pelo WhatsApp.', true); return; }
+      // o CRM lê o valor: se não bater com o sinal nem com o total, a equipe confere antes de confirmar
+      if (r.status && r.status !== 'Pago' && r.status !== 'Sinal pago') { fim('Comprovante recebido ✓ A Bora Ali confere o valor e confirma a sua reserva pelo WhatsApp.', false); return; }
       atualizaSinal({ status: r.status || 'Sinal pago', ct: r.contrato || '' });
       fim('Comprovante recebido ✓ Reserva confirmada: ' + (r.status === 'Pago' ? 'paga' : 'sinal pago') + '. A Bora Ali confere o pagamento e manda a confirmação no WhatsApp.', false);
       $('bk-comp-box').classList.add('feito');
