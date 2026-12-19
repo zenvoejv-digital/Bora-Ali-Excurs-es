@@ -583,3 +583,9 @@ html,body{overflow-x:clip}
 .busca-reservar{font-family:inherit;font-size:15px;font-weight:700;border:none;cursor:pointer;background:#06284D;color:#fff;padding:10px 18px;border-radius:999px;min-height:44px}
 .busca-reservar:hover{background:#0A4D8C}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* reserva recusada porque a viagem esgotou */
+.bk-esgotado { background: #FDECEC; border: 2px solid #C62828; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px; color: #7A1010; font-size: 15px; line-height: 1.5; }
+.bk-esgotado strong { font-size: 16px; }
+.bk-esgotado .btn { align-self: flex-start; background: #25D366; color: #06284D; font-weight: 800; text-decoration: none; padding: 10px 18px; border-radius: 999px; min-height: 44px; display: inline-flex; align-items: center; }
+#bk-done.esgotou #bk-sinalbox, #bk-done.esgotou #bk-pix-block, #bk-done.esgotou #bk-pix-none, #bk-done.esgotou #bk-comp-box, #bk-done.esgotou .bk-passos { display: none !important; }

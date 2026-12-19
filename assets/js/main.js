@@ -255,8 +255,7 @@
     var badge = esgotado
       ? '<span style="font-size: 12px; font-weight: 800; padding: 6px 10px; border-radius: 999px; background: #06284D; color: #FFFFFF">Esgotado</span>'
       : (v.selo ? '<span style="font-size: 12px; font-weight: 700; padding: 6px 10px; border-radius: 999px; background: #F47B20; color: #06284D">' + esc(v.selo) + '</span>' : '');
-    var aviso = (!esgotado && rest != null && rest <= AVISO_VAGAS)
-      ? '<span style="align-self: flex-start; font-size: 13px; font-weight: 700; color: #B4520A; background: #FFF1E6; padding: 4px 10px; border-radius: 999px">' + (rest === 1 ? 'Última vaga!' : 'Restam ' + rest + ' vagas') + '</span>' : '';
+    var aviso = ''; // a quantidade de vagas fica só no CRM, para os gestores
     var botao = esgotado
       ? '<button type="button" class="btn" data-espera="' + idx + '" aria-label="Entrar na lista de espera de ' + esc(v.destino) + '" style="font-family: inherit; cursor: pointer; background: #FFFFFF; border: 2px solid #0A4D8C; color: #0A4D8C; font-weight: 700; font-size: 14px; padding: 8px 14px; border-radius: 999px; min-height: 44px; display: inline-flex; align-items: center">Lista de espera</button>'
       : '<button type="button" class="btn" data-reservar="' + idx + '" aria-label="Reservar ' + esc(v.destino) + ' em ' + esc(v.data) + '" style="font-family: inherit; border: none; cursor: pointer; background: #F47B20; color: #06284D; font-weight: 700; font-size: 15px; padding: 10px 18px; border-radius: 999px; min-height: 44px; display: inline-flex; align-items: center">Reservar</button>';
@@ -658,6 +657,8 @@
     // mantém os dados pessoais já digitados; limpa o resto
     $('bk-obs').value = ''; $('bk-saude').value = '';
     $('bk-form').hidden = false; $('bk-done').hidden = true;
+    if ($('bk-esgotado')) $('bk-esgotado').hidden = true;
+    $('bk-done').classList.remove('esgotou'); $('bk-done-title').textContent = 'Reserva enviada!';
     syncAcomps();
     $('bk-ok').checked = false; $('bk-news').checked = false;
     clearMessages();
@@ -929,6 +930,15 @@
     });
     if (!pagamento) miss.push('forma de pagamento');
     if (!f.ok) miss.push('aceite das condições');
+    var lugares = vagasRestantes(viagemAtual);
+    if (lugares === 0 || (lugares != null && pax > lugares)) {
+      $('bk-error').textContent = lugares === 0
+        ? 'Esta viagem acabou de esgotar. Fale com a Bora Ali no WhatsApp para entrar na lista de espera.'
+        : 'Não há lugares suficientes nesta data para ' + pax + ' passageiros. Diminua o número de acompanhantes ou fale com a Bora Ali no WhatsApp.';
+      $('bk-error').hidden = false;
+      $('bk-error').scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
     if (miss.length) {
       $('bk-error').textContent = 'Falta preencher: ' + miss.join('; ') + '.';
       $('bk-error').hidden = false;
@@ -1031,12 +1041,12 @@
         var enviar = function (url) {
           return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo, keepalive: corpo.length < 60000 })
             .then(function (r) { return r.json(); })
-            .then(function (d) { if (!d || !d.ok) throw new Error('sem ok'); return d; });
+            .then(function (d) { if (d && d.esgotado) { var e = new Error('esgotado'); e.esgotado = true; throw e; } if (!d || !d.ok) throw new Error('sem ok'); return d; });
         };
         var RESERVA_CRM = (CONFIG.reservaUrl || '').trim();
-        (RESERVA_CRM ? enviar(RESERVA_CRM).catch(function () { return enviar(PLANILHA); }) : enviar(PLANILHA))
+        (RESERVA_CRM ? enviar(RESERVA_CRM).catch(function (e) { if (e && e.esgotado) throw e; return enviar(PLANILHA); }) : enviar(PLANILHA))
           .then(function (d) { atualizaSinal({ link: d.link || '', prazo: d.prazo ? new Date(d.prazo) : null, k: d.k || '' }); })
-          .catch(function () { /* sem resposta: segue com o prazo do site e o Pix */ });
+          .catch(function (e) { if (e && e.esgotado) reservaEsgotada(v); /* sem resposta: segue com o prazo do site e o Pix */ });
       } catch (err) { /* a reserva já foi pelo WhatsApp */ }
       ocupadas[v.id] = (ocupadas[v.id] || 0) + pax;
     }
@@ -1271,6 +1281,17 @@
             (PLANILHA ? ' Quando a Bora Ali confirmar, esta tela atualiza sozinha.' : ''));
     if (pago || vencido) { clearInterval(sinalTimer); clearInterval(sinalPoll); }
     guardaPendente(pago || vencido ? null : st);
+  }
+  // a viagem lotou enquanto o cliente preenchia: não pede pagamento, oferece lista de espera
+  function reservaEsgotada(v) {
+    ocupadas[v.id] = Math.max(ocupadas[v.id] || 0, v.vagas || 0);
+    var box = $('bk-esgotado'); if (!box) return;
+    box.hidden = false;
+    $('bk-esgotado-wa').href = waReserva() + encodeURIComponent('Olá! Tentei reservar ' + v.destino + ' (' + v.data + ') e o site avisou que esgotou. Quero entrar na lista de espera.');
+    $('bk-done').classList.add('esgotou');
+    $('bk-done-title').textContent = 'Viagem esgotada';
+    box.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    try { renderAll(); } catch (err) { /* só redesenha os cartões */ }
   }
   function atualizaSinal(novo) {
     if (!sinalAtual) return;
@@ -1732,7 +1753,7 @@
       linha('Não inclui', esc(v.naoInclusos || ''), true) +
       linha('Crianças', esc(textoCriancas(v))) +
       (v.grupoMinimo ? linha('Grupo mínimo', 'A saída é confirmada com pelo menos ' + v.grupoMinimo + ' passageiros.') : '') +
-      (rest != null ? '<div class="gl-item gl-vagas"><dt>Vagas</dt><dd>' + (rest === 0 ? 'Esgotado: entre na lista de espera.' : rest === 1 ? 'Última vaga disponível!' : 'Vagas disponíveis: ' + rest) + '</dd></div>' : '') +
+      (rest === 0 ? '<div class="gl-item gl-vagas"><dt>Esgotado</dt><dd>Não há mais lugares nesta data. Entre na lista de espera pelo WhatsApp.</dd></div>' : '') +
       linha('Sobre a viagem', esc(v.descricao || ''), true) +
       linha('Curiosidades', esc(v.curiosidades || ''), true) +
       '</dl>';
