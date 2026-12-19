@@ -341,6 +341,40 @@
   });
   var acomps = [];   // dados de cada acompanhante
 
+  // ---------- pontos de embarque: mesmo formato em todas as viagens (cópia de lib/embarques.ts do CRM) ----------
+  var PONTOS_PADRAO = [
+    { cidade: 'Sorocaba', ponto: 'Terminal SP', rua: 'Rua Leopoldo Machado, 259', chaves: ['leopoldo machado', 'terminal sao paulo', 'terminal sp'] },
+    { cidade: 'Itu', ponto: 'Cidade Nova', rua: 'Rodovia Waldomiro Corrêa de Camargo, 53', chaves: ['waldomiro', 'cidade nova'] },
+    { cidade: 'Itu', ponto: 'Tenda', rua: 'Avenida Nove de Julho, 897', chaves: ['nove de julho', 'tenda'] },
+    { cidade: 'Salto', ponto: 'Rodoviária', rua: 'Rua Barão do Rio Branco, 1821', chaves: ['barao do rio branco', 'rodoviari'] },
+    { cidade: 'Indaiatuba', ponto: 'Rodoviária Nova', rua: 'Rua dos Indaiás, 1791', chaves: ['indaias', 'rodoviaria nova', 'rodoviario novo', 'rodoviaria'] },
+    { cidade: 'Campinas', ponto: 'Largo do Pará', rua: 'Avenida Aquidabã, 221', chaves: ['aquidaba', 'largo do para'] }
+  ];
+  function semAcentoMin(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+  var MINUSC = { de: 1, da: 1, 'do': 1, das: 1, dos: 1, e: 1, a: 1, o: 1 };
+  function capitalizar(t) {
+    if (/[a-zà-ÿ]/.test(t)) return t;
+    return t.toLowerCase().split(/\s+/).map(function (w, i) {
+      if (w.length === 2 && /^[a-z]{2}$/.test(w) && !MINUSC[w]) return w.toUpperCase();
+      return i > 0 && MINUSC[w] ? w : w.charAt(0).toUpperCase() + w.slice(1);
+    }).join(' ');
+  }
+  function normalizarEmbarque(linha) {
+    var partes = String(linha || '').split(/\s*[·•|;]\s*|\s+[.\-–]\s+|\s+[.]\s*(?=\d{1,2}[:h])/).map(function (p) { return p.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    if (!partes.length) return '';
+    var hora = '', h = /^(\d{1,2})\s*(?:[:h]\s*(\d{2})?)$/i.exec(partes[partes.length - 1]);
+    if (h && partes.length > 1) { hora = ('0' + h[1]).slice(-2) + ':' + (h[2] || '00'); partes.pop(); }
+    var conhecida = PONTOS_PADRAO.map(function (p) { return p.cidade; }).filter(function (c) { return semAcentoMin(partes[0]).indexOf(semAcentoMin(c) + ' ') === 0; })[0];
+    if (conhecida) partes.splice(0, 1, conhecida, partes[0].slice(conhecida.length).trim());
+    var cidade = capitalizar(partes[0]), resto = partes.slice(1).map(capitalizar), busca = semAcentoMin(resto.join(' '));
+    var padrao = PONTOS_PADRAO.filter(function (p) { return semAcentoMin(p.cidade) === semAcentoMin(cidade) && p.chaves.some(function (c) { return busca.indexOf(c) >= 0; }); })[0];
+    var saida = padrao ? [padrao.cidade, padrao.ponto, padrao.rua] : [cidade].concat(resto);
+    if (hora) saida.push(hora);
+    return saida.join(' · ');
+  }
+  function normalizarEmbarques(l) { return (l || []).map(normalizarEmbarque).filter(Boolean); }
+  CONFIG.cidadesEmbarque = normalizarEmbarques(CONFIG.cidadesEmbarque);
+
   // cidades de embarque
   function opcoesEmbarque(sel) {
     var lista = (viagemAtual && viagemAtual.embarques && viagemAtual.embarques.length) ? viagemAtual.embarques : (CONFIG.cidadesEmbarque || []);
@@ -1826,7 +1860,7 @@
             selo: String(v.selo || ''), mes: id, cena: String(v.cena || b.cena || ''),
             vagas: (v.vagas === '' || v.vagas == null) ? null : Number(v.vagas),
             local: v.local !== undefined ? String(v.local || '') : (b.local || ''),
-            embarques: v.embarques !== undefined ? lista(v.embarques) : (b.embarques || []),
+            embarques: normalizarEmbarques(v.embarques !== undefined ? lista(v.embarques) : (b.embarques || [])),
             fotos: lista(v.fotos).filter(function (u) { return /^https:\/\//i.test(u); }).slice(0, 5),
             descricao: v.descricao !== undefined ? String(v.descricao || '') : (b.descricao || ''),
             inclusos: String(v.inclusos || b.inclusos || ''), naoInclusos: String(v.naoInclusos || b.naoInclusos || ''),
@@ -1842,6 +1876,66 @@
       renderAll();
     } catch (e) { /* agenda com problema: fica a que já estava na tela */ }
   }
+
+  // ---------- PESQUISAR VIAGEM: destino, cidade, mês, data ou tipo (praia, parque...) ----------
+  var buscaEl = document.createElement('div');
+  buscaEl.id = 'busca'; buscaEl.className = 'busca'; buscaEl.hidden = true;
+  buscaEl.innerHTML = '<div class="busca-box" role="dialog" aria-modal="true" aria-labelledby="busca-tit">' +
+    '<div class="busca-topo"><h3 id="busca-tit">Pesquisar viagem</h3>' +
+    '<button type="button" class="gl-fechar" data-busca-fechar aria-label="Fechar pesquisa"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button></div>' +
+    '<label class="busca-campo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>' +
+    '<span class="sr-only">Destino, cidade, mês ou tipo de viagem</span><input id="busca-q" type="search" autocomplete="off" placeholder="Ex.: Ilhabela, praia, janeiro, Carnaval"></label>' +
+    '<p id="busca-info" class="busca-info" aria-live="polite"></p><ul id="busca-lista" class="busca-lista"></ul></div>';
+  document.body.appendChild(buscaEl);
+  var buscaVolta = null;
+  function textoDaViagem(v) {
+    var cat = CATEGORIAS.filter(function (c) { return c.key === v.categoria; })[0];
+    var mes = MESES.filter(function (m) { return m.id === v.mes; })[0];
+    return semAcentoMin([v.destino, v.local, v.obs, v.selo, v.data, v.dia, cat && cat.title, cat && cat.key, mes && mes.label, v.curiosidades].join(' '));
+  }
+  function pintaBusca() {
+    var q = semAcentoMin($('busca-q').value), termos = q.split(' ').filter(Boolean);
+    var achadas = VIAGENS.filter(function (v) { var t = textoDaViagem(v); return termos.every(function (x) { return t.indexOf(x) >= 0; }); });
+    $('busca-info').textContent = !termos.length ? 'Próximas viagens (' + VIAGENS.length + ')' : achadas.length ? achadas.length + (achadas.length === 1 ? ' viagem encontrada' : ' viagens encontradas') : 'Nenhuma viagem encontrada. Tente outro nome ou chame a gente no WhatsApp.';
+    $('busca-lista').innerHTML = achadas.slice(0, 40).map(function (v) {
+      var i = VIAGENS.indexOf(v), esg = vagasRestantes(v) === 0, f = (v.fotos || [])[0];
+      return '<li class="busca-item">' +
+        (f ? '<img src="' + esc(f) + '" alt="" loading="lazy">' : '<span class="busca-sem-foto" aria-hidden="true"></span>') +
+        '<div class="busca-txt"><strong>' + esc(v.destino) + '</strong><span>' + esc([v.data, v.dia, v.local].filter(Boolean).join(' · ')) + '</span>' +
+        '<span class="busca-preco">' + brl(v.valor) + ' <small>por pessoa</small>' + (esg ? ' · <b>Esgotado</b>' : '') + '</span></div>' +
+        '<div class="busca-acoes"><button type="button" class="card-detalhes" data-busca-det="' + i + '">Ver detalhes</button>' +
+        '<button type="button" class="busca-reservar" data-busca-res="' + i + '">' + (esg ? 'Lista de espera' : 'Reservar') + '</button></div></li>';
+    }).join('');
+  }
+  function abrirBusca(origem) {
+    buscaVolta = origem || document.activeElement;
+    buscaEl.hidden = false; document.body.classList.add('no-scroll');
+    pintaBusca();
+    setTimeout(function () { $('busca-q').focus(); }, 30);
+  }
+  function fecharBusca() {
+    buscaEl.hidden = true;
+    if (booking.hidden && gl.hidden) document.body.classList.remove('no-scroll');
+    if (buscaVolta && buscaVolta.focus) buscaVolta.focus();
+  }
+  $('busca-btn').addEventListener('click', function () { abrirBusca(this); });
+  $('busca-q').addEventListener('input', pintaBusca);
+  buscaEl.addEventListener('click', function (e) {
+    if (e.target === buscaEl || e.target.closest('[data-busca-fechar]')) { fecharBusca(); return; }
+    var d = e.target.closest('[data-busca-det]');
+    if (d) { var vd = VIAGENS[+d.getAttribute('data-busca-det')]; fecharBusca(); abrirGaleria(vd, 0, $('busca-btn')); return; }
+    var r = e.target.closest('[data-busca-res]');
+    if (r) {
+      var v = VIAGENS[+r.getAttribute('data-busca-res')]; fecharBusca();
+      if (vagasRestantes(v) === 0) window.open(waReserva() + encodeURIComponent('Olá! A excursão para ' + v.destino + ' (' + v.data + ') está esgotada no site. Quero entrar na lista de espera, caso abra uma vaga.'), '_blank', 'noopener');
+      else openBooking(v);
+    }
+  });
+  buscaEl.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); fecharBusca(); } });
+  document.addEventListener('keydown', function (e) {
+    // "/" abre a pesquisa (fora de campos de texto)
+    if (e.key === '/' && buscaEl.hidden && !/input|textarea|select/i.test((e.target.tagName || '')) && booking.hidden && gl.hidden) { e.preventDefault(); abrirBusca($('busca-btn')); }
+  });
 
   renderAll();
   carregarPlanilha();

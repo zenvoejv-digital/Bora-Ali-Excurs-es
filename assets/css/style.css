@@ -560,3 +560,26 @@ html,body{overflow-x:clip}
   .gl-corpo.com-fotos .gl-palco{aspect-ratio:4/3}
   .gl-corpo.com-fotos .gl-info dl{columns:1}
 }
+
+/* pesquisar viagem */
+.busca{font-family:'Inter',system-ui,sans-serif;position:fixed;inset:0;z-index:85;background:rgba(4,24,48,.86);display:flex;align-items:flex-start;justify-content:center;padding:clamp(10px,4vh,48px) clamp(10px,3vw,32px)}
+.busca[hidden]{display:none}
+.busca-box{background:#fff;color:#0F1B2D;border-radius:24px;width:min(760px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:clamp(14px,2.4vw,24px);box-sizing:border-box}
+.busca-topo{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.busca-topo h3{font-family:'Poppins',sans-serif;margin:0;font-size:22px;color:#0A4D8C}
+.busca-campo{display:flex;align-items:center;gap:10px;border:2px solid #0A4D8C;border-radius:999px;padding:0 16px;color:#0A4D8C}
+.busca-campo input{flex:1;border:none;outline:none;font:inherit;font-size:16px;padding:13px 0;background:transparent;color:#0F1B2D;min-width:0}
+.busca-campo:focus-within{box-shadow:0 0 0 4px rgba(244,123,32,.25);border-color:#F47B20}
+.busca-info{margin:0;font-size:14px;color:#55657A}
+.busca-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.busca-item{display:flex;align-items:center;gap:12px;background:#F5F9FD;border-radius:16px;padding:10px;flex-wrap:wrap}
+.busca-item img,.busca-sem-foto{width:84px;height:64px;border-radius:12px;object-fit:cover;flex:none;background:#E2F1FC}
+.busca-txt{flex:1 1 200px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.busca-txt strong{font-family:'Poppins',sans-serif;font-size:17px}
+.busca-txt span{font-size:14px;color:#55657A}
+.busca-preco{color:#0A4D8C !important;font-weight:700}.busca-preco small{font-weight:500;color:#55657A}
+.busca-acoes{display:flex;gap:8px;flex-wrap:wrap}
+.busca-acoes .card-detalhes{margin-top:0}
+.busca-reservar{font-family:inherit;font-size:15px;font-weight:700;border:none;cursor:pointer;background:#06284D;color:#fff;padding:10px 18px;border-radius:999px;min-height:44px}
+.busca-reservar:hover{background:#0A4D8C}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

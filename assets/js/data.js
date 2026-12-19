@@ -34,7 +34,7 @@ window.BORA_CONFIG = {
   maxParcelas: 12,                     // parcelas máximas no cartão de crédito (com taxa da maquininha)
   // pontos de embarque (dos posts do Instagram): "Cidade · ponto"
   // formato: "cidade · ponto · rua (opcional) · horário (opcional)"; a reserva guarda só "cidade · ponto"
-  cidadesEmbarque: ["Sorocaba · Terminal SP · Rua Leopoldo Machado, 259", "Itu · Cidade Nova · Rodovia Waldomiro Corrêa de Camargo, 53", "Itu · Tenda · Avenida Nove de Julho, 897", "Salto · Rodoviária · Rua Barão do Rio Branco, 1821", "Indaiatuba · Rodoviária Nova · Rua dos Indaiás, 1791", "Campinas · Largo do Pará"],
+  cidadesEmbarque: ["Sorocaba · Terminal SP · Rua Leopoldo Machado, 259", "Itu · Cidade Nova · Rodovia Waldomiro Corrêa de Camargo, 53", "Itu · Tenda · Avenida Nove de Julho, 897", "Salto · Rodoviária · Rua Barão do Rio Branco, 1821", "Indaiatuba · Rodoviária Nova · Rua dos Indaiás, 1791", "Campinas · Largo do Pará · Avenida Aquidabã, 221"],
 
   // Pix para o sinal de 50%. Deixe chave "" para não mostrar o Pix no site.
   pix: {
