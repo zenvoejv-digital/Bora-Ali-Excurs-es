@@ -569,7 +569,7 @@
         '<button type="button" data-remove="' + i + '" aria-label="Remover acompanhante ' + n + '" style="font-family: inherit; border: none; background: transparent; color: #B4520A; font-weight: 700; font-size: 14px; cursor: pointer; min-height: 44px; padding: 0 4px">Remover</button></div>' +
         F + '<label class="f-label" for="' + id + 'nome">Nome completo *</label><input id="' + id + 'nome" data-a="' + i + '" data-k="nome" class="f-input" type="text" value="' + esc(a.nome) + '"></div>' +
         G + F + '<label class="f-label" for="' + id + 'cpf">CPF *</label><input id="' + id + 'cpf" data-a="' + i + '" data-k="cpf" class="f-input" type="text" inputmode="numeric" placeholder="000.000.000-00" value="' + esc(a.cpf) + '"></div>' +
-        F + '<label class="f-label" for="' + id + 'rg">RG *</label><input id="' + id + 'rg" data-a="' + i + '" data-k="rg" class="f-input" type="text" placeholder="00.000.000-0" value="' + esc(a.rg) + '"></div></div>' +
+        F + '<label class="f-label" for="' + id + 'rg">RG (opcional)</label><input id="' + id + 'rg" data-a="' + i + '" data-k="rg" class="f-input" type="text" placeholder="00.000.000-0" value="' + esc(a.rg) + '"></div></div>' +
         F + '<label class="f-label" for="' + id + 'nasc">Data de nascimento *</label><input id="' + id + 'nasc" data-a="' + i + '" data-k="nasc" class="f-input" type="date" value="' + esc(a.nasc) + '"></div>' +
         (viagemAtual && viagemAtual.soTransporte ? F + '<label class="f-label" for="' + id + 'tipo">Ingresso</label><select id="' + id + 'tipo" data-a="' + i + '" data-k="tipo" class="f-input">' + opcoesTipo(viagemAtual, a.tipo) + '</select></div>' : '') +
         '<div id="' + id + 'menor" hidden style="border: 1.5px solid #F47B20; background: #FFF8F1; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 12px">' +
@@ -949,7 +949,7 @@
     acomps.forEach(function (a, i) {
       var faltam = [];
       if (a.nome.trim().split(/\s+/).length < 2) faltam.push('nome completo');
-      if (!a.rg.trim()) faltam.push('RG');
+      // RG do acompanhante é opcional (o do contratante e o do responsável por menor continuam obrigatórios)
       if (!cpfValido(a.cpf)) faltam.push(digits(a.cpf).length === 11 ? 'CPF válido' : 'CPF');
       if (!a.nasc) faltam.push('nascimento');
       else if (idadeNaViagem(a.nasc, viagemAtual) < 0) faltam.push('data de nascimento válida');
@@ -1023,7 +1023,7 @@
     acomps.forEach(function (a, i) {
       var pp = precoAcomp(v, a);
       lines.push('', '*ACOMPANHANTE ' + (i + 1) + '*',
-        'Nome: ' + a.nome.trim(), 'RG: ' + a.rg.trim(), 'CPF: ' + a.cpf, 'Nascimento: ' + comIdade(a.nasc),
+        'Nome: ' + a.nome.trim(), 'RG: ' + (a.rg.trim() || 'não informado'), 'CPF: ' + a.cpf, 'Nascimento: ' + comIdade(a.nasc),
         'Valor: ' + (pp.valor === 0 ? 'não paga - ' + pp.rotulo : brl(pp.valor) + ' - ' + pp.rotulo),
         'Embarque: ' + (a.dif ? a.emb.trim() : 'mesmo do contratante (' + f.embarque + ')'));
       if (ehMenor(a, v)) {
