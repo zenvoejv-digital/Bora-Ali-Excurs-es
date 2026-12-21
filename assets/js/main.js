@@ -770,6 +770,45 @@
     if (e.key === 'Escape') closeBooking();
   });
 
+  // teclado do celular mostra "Próximo" no lugar do Enter
+  $('bk-form').addEventListener('focusin', function (e) {
+    var t = e.target;
+    if ((t.tagName === 'INPUT' || t.tagName === 'SELECT') && !t.hasAttribute('enterkeyhint')) t.setAttribute('enterkeyhint', 'next');
+  });
+  // Enter passa para o próximo campo do cadastro (caixa de texto já escrita continua quebrando linha; botões continuam clicando)
+  $('bk-form').addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+    var t = e.target, tag = t.tagName;
+    if (tag === 'BUTTON' || tag === 'A') return;
+    if (tag === 'TEXTAREA' && t.value.trim()) return; // com texto, Enter quebra linha; vazio, pula
+    if (tag !== 'INPUT' && tag !== 'SELECT' && tag !== 'TEXTAREA') return;
+    if (tag === 'INPUT' && /^(button|submit|file|reset)$/.test(t.type)) return;
+    e.preventDefault();
+    var campos = Array.prototype.filter.call(
+      $('bk-form').querySelectorAll('input, select, textarea'),
+      function (c) {
+        if (c.disabled || c.readOnly || c.type === 'hidden' || c.type === 'file' || c.tabIndex < 0) return false;
+        return !!(c.offsetWidth || c.offsetHeight || c.getClientRects().length);
+      });
+    // um grupo de opções (radio) conta como um campo só
+    var vistos = {}, lista = [];
+    campos.forEach(function (c) {
+      if (c.type === 'radio') { if (vistos[c.name]) return; vistos[c.name] = 1; }
+      lista.push(c);
+    });
+    var i = lista.indexOf(t);
+    if (i < 0 && t.type === 'radio') i = lista.findIndex(function (c) { return c.type === 'radio' && c.name === t.name; });
+    var prox = lista[i + 1];
+    if (prox) {
+      prox.focus();
+      if (prox.select && /^(text|tel|email|search|number)$/.test(prox.type) && prox.value) try { prox.select(); } catch (err) { /* campo sem seleção */ }
+    } else {
+      // último campo: leva até o botão de enviar, sem enviar sozinho
+      $('bk-submit').focus();
+      $('bk-submit').scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+  });
+
   $('bk-add-acomp').addEventListener('click', function () {
     if (acomps.length >= 19) return;
     acomps.push(blankAcomp()); syncAcomps(); clearMessages(); updateSummary();
