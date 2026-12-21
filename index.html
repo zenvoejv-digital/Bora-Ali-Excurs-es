@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=25">
+<link rel="stylesheet" href="/assets/css/style.css?v=26">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -404,8 +404,8 @@ R. Mal. Deodoro da Fonseca, 1117 - Vila Nova</a>
 <p id="bk-error" role="alert" hidden style="margin: 0; background: #FFF1E6; border: 1.5px solid #F47B20; color: #7A3608; border-radius: 12px; padding: 12px 14px; font-size: 14px; font-weight: 600"></p>
 
 <button type="button" class="btn" id="bk-submit" style="font-family: inherit; border: none; cursor: pointer; background: #F47B20; color: #06284D; font-weight: 800; font-size: 18px; padding: 16px 24px; border-radius: 999px; min-height: 56px; display: flex; align-items: center; justify-content: center; gap: 10px">
-<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-12.3 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"></path></svg>
-Agendar pelo WhatsApp
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
+Confirmar reserva
 </button>
 <span style="font-size: 13px; color: #55657A; text-align: center">Nenhum pagamento é feito no site. Depois de enviar, você vê o valor a pagar e como pagar.</span>
 </div>
@@ -417,8 +417,8 @@ Agendar pelo WhatsApp
 <span style="font-size: 15px; color: #33445A">Seu código de reserva é <strong id="bk-code" style="font-family: 'Poppins', sans-serif; font-size: 18px; color: #0F1B2D; letter-spacing: 0.5px"></strong></span>
 </div>
 </div>
-<p style="margin: 0; font-size: 15px; line-height: 1.55; color: #33445A">Abrimos o WhatsApp da Bora Ali com a sua reserva pronta. <strong>Toque em enviar</strong> para a gente receber. Se o WhatsApp não abriu:</p>
-<a id="bk-reopen" class="btn" href="#" target="_blank" rel="noopener" style="display: flex; align-items: center; justify-content: center; gap: 10px; background: #0A4D8C; color: #FFFFFF; font-weight: 700; font-size: 16px; text-decoration: none; padding: 14px 20px; border-radius: 999px; min-height: 52px">Abrir o WhatsApp de novo</a>
+<p id="bk-envio" class="bk-envio" role="status" aria-live="polite">Registrando a sua reserva…</p>
+<a id="bk-reopen" class="btn" href="#" target="_blank" rel="noopener" hidden style="display: flex; align-items: center; justify-content: center; gap: 10px; background: #25D366; color: #06284D; font-weight: 800; font-size: 16px; text-decoration: none; padding: 14px 20px; border-radius: 999px; min-height: 52px">Enviar a reserva pelo WhatsApp</a>
 <a id="bk-demo-planilha" hidden href="/demo/planilha" target="_blank" rel="noopener" class="btn" style="display: flex; align-items: center; justify-content: center; gap: 8px; background: #FFE2C4; color: #7A3608; font-weight: 800; font-size: 15px; text-decoration: none; padding: 12px 20px; border-radius: 999px; min-height: 48px">DEMONSTRAÇÃO · Ver esta reserva na planilha</a>
 
 <div id="bk-esgotado" class="bk-esgotado" role="alert" hidden><strong>Esta viagem esgotou agora há pouco.</strong><span>Não precisa pagar nada. Fale com a Bora Ali para entrar na lista de espera: se abrir uma vaga, avisamos você.</span><a id="bk-esgotado-wa" class="btn" href="#" target="_blank" rel="noopener">Entrar na lista de espera</a></div>

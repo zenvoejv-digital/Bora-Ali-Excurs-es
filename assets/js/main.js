@@ -1072,24 +1072,28 @@
         pagamento: { forma: nomes[pagamento], parcelas: pagamento === 'credito' ? parcelas : 1, total: total(), sinal: sinal, quitar: quitou, agora: aPagar },
         saude: f.saude, observacoes: f.obs, aceitaNovidades: f.novidades, prazoSinal: prazoSinal.toISOString()
       };
-      try {
-        // a planilha devolve o link de pagamento do sinal e o prazo dele
-        // keepalive: o envio termina mesmo se a página sair para o WhatsApp
-        // 1º o CRM (sistema oficial, que repassa para a planilha); se ele falhar, vai direto para a planilha
-        var corpo = JSON.stringify(dados);
-        var enviar = function (url) {
-          return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo, keepalive: corpo.length < 60000 })
-            .then(function (r) { return r.json(); })
-            .then(function (d) { if (d && d.esgotado) { var e = new Error('esgotado'); e.esgotado = true; throw e; } if (!d || !d.ok) throw new Error('sem ok'); return d; });
-        };
-        var RESERVA_CRM = (CONFIG.reservaUrl || '').trim();
-        (RESERVA_CRM ? enviar(RESERVA_CRM).catch(function (e) { if (e && e.esgotado) throw e; return enviar(PLANILHA); }) : enviar(PLANILHA))
-          .then(function (d) { atualizaSinal({ link: d.link || '', prazo: d.prazo ? new Date(d.prazo) : null, k: d.k || '' }); })
-          .catch(function (e) { if (e && e.esgotado) reservaEsgotada(v); /* sem resposta: segue com o prazo do site e o Pix */ });
-      } catch (err) { /* a reserva já foi pelo WhatsApp */ }
-      ocupadas[v.id] = (ocupadas[v.id] || 0) + pax;
-    }
-    window.open(link, '_blank', 'noopener');
+      // a reserva vai só para o CRM (que repassa para a planilha); se ele falhar, direto para a planilha.
+      // O WhatsApp com a reserva só aparece se nenhum dos dois responder.
+      var corpo = JSON.stringify(dados);
+      var enviar = function (url) {
+        return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: corpo, keepalive: corpo.length < 60000 })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d && d.esgotado) { var e = new Error('esgotado'); e.esgotado = true; throw e; } if (!d || !d.ok) throw new Error('sem ok'); return d; });
+      };
+      var RESERVA_CRM = (CONFIG.reservaUrl || '').trim();
+      var tentar = function () {
+        return RESERVA_CRM ? enviar(RESERVA_CRM).catch(function (e) { if (e && e.esgotado) throw e; return enviar(PLANILHA); }) : enviar(PLANILHA);
+      };
+      situacaoEnvio('enviando');
+      tentar()
+        .catch(function (e) { if (e && e.esgotado) throw e; return new Promise(function (ok) { setTimeout(ok, 4000); }).then(tentar); })
+        .then(function (d) {
+          ocupadas[v.id] = (ocupadas[v.id] || 0) + pax;
+          situacaoEnvio('ok');
+          atualizaSinal({ link: d.link || '', prazo: d.prazo ? new Date(d.prazo) : null, k: d.k || '' });
+        })
+        .catch(function (e) { if (e && e.esgotado) { situacaoEnvio(''); reservaEsgotada(v); } else situacaoEnvio('falhou'); });
+    } else situacaoEnvio('falhou');
 
     // modo demonstração: guarda a reserva neste navegador para aparecer em /demo/planilha
     if (DEMO) {
@@ -1320,6 +1324,16 @@
             (PLANILHA ? ' Quando a Bora Ali confirmar, esta tela atualiza sozinha.' : ''));
     if (pago || vencido) { clearInterval(sinalTimer); clearInterval(sinalPoll); }
     guardaPendente(pago || vencido ? null : st);
+  }
+  // situação do registro da reserva (tela final): enviando, ok ou falhou (aí mostra o WhatsApp como reserva)
+  function situacaoEnvio(estado) {
+    var el = $('bk-envio'); if (!el) return;
+    el.className = 'bk-envio' + (estado === 'ok' ? ' ok' : estado === 'falhou' ? ' falhou' : '');
+    el.hidden = !estado;
+    el.textContent = estado === 'ok' ? 'Reserva registrada ✓ A Bora Ali já recebeu todos os seus dados. Agora é só pagar e enviar o comprovante aqui embaixo.'
+      : estado === 'falhou' ? 'Não conseguimos registrar a reserva pela internet. Toque no botão abaixo para enviar a reserva pelo WhatsApp.'
+      : 'Registrando a sua reserva…';
+    $('bk-reopen').hidden = estado !== 'falhou';
   }
   // a viagem lotou enquanto o cliente preenchia: não pede pagamento, oferece lista de espera
   function reservaEsgotada(v) {
