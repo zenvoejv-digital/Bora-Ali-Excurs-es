@@ -949,6 +949,17 @@
       ok: $('bk-ok').checked, novidades: $('bk-news').checked
     };
   }
+  // acompanhantes para o resumo do WhatsApp: idade, criança de colo isenta ou o valor de cada um
+  function linhasAcomps(v) {
+    if (!acomps.length) return [];
+    return ['Acompanhantes (' + acomps.length + '):'].concat(acomps.map(function (a) {
+      var id = idadeNaViagem(a.nasc, v), p = precoAcomp(v, a) || {};
+      var nome = String(a.nome || '').trim() + (id != null && id < 18 ? ' (' + id + (id === 1 ? ' ano' : ' anos') + ')' : '');
+      if (p.pendente) return '• ' + nome + ' · valor a confirmar';
+      if (!(p.valor > 0)) return '• ' + nome + ' · criança de colo, isenta pela idade';
+      return '• ' + nome + ' · ' + (p.infantil ? 'criança, ' : '') + brl(p.valor) + (p.niver ? ' (com desconto de aniversário)' : '');
+    }));
+  }
   function enderecoTexto(f) {
     return f.rua + ', ' + f.num + (f.comp ? ' - ' + f.comp : '') + ' - ' + f.bairro + ', ' + f.cidade + ' - CEP ' + f.cep;
   }
@@ -1089,11 +1100,12 @@
       'Nome: ' + f.nome,
       'Código: ' + codigo,
       'WhatsApp: ' + f.tel,
-      'Viagem: ' + v.destino + ' · ' + [v.data, v.dia].filter(Boolean).join(' '),
+      'Viagem: ' + v.destino + ' · ' + [v.data, v.dia].filter(Boolean).join(' ')
+    ].concat(linhasAcomps(v), [
       'Valor: ' + brl(total()),
       'Pagamento: ' + (pagamento === 'credito' ? 'Cartão de crédito em ' + parcelas + 'x' : nomes[pagamento]) +
         (quitou ? ' · valor total agora (' + brl(aPagar) + ')' : ' · sinal de 50% agora (' + brl(sinal) + '), restante até 10 dias antes')
-    ].join('\n'));
+    ]).join('\n'));
     linkCompleto = link;
     window.open(linkResumo, '_blank', 'noopener');
     // envia para a planilha ANTES de abrir o WhatsApp: no celular, abrir o app pode pausar a página
