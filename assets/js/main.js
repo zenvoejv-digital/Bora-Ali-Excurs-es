@@ -1593,11 +1593,13 @@
   setTimeout(function () {
     var m = /[?&]pagar=(BA-[A-Z0-9]{4,8})\b/i.exec(location.search), mk = /[?&]k=([A-Za-z0-9_-]{8,})/.exec(location.search);
     if (!m || !mk || !CRM_URL) return;
-    var codigo = m[1].toUpperCase(), k = mk[1];
+    var codigo = m[1].toUpperCase(), k = mk[1], pedeTotal = /[?&]valor=total\b/.test(location.search);
     try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
     fetch(CRM_URL + '/api/publico/status?codigo=' + encodeURIComponent(codigo) + '&k=' + encodeURIComponent(k)).then(function (x) { return x.json(); }).then(function (d) {
       if (!d || !d.ok || d.total == null) return;
       var velho = lerCarrinho().filter(function (r) { return r.codigo === codigo; })[0] || {};
+      // "Cobrar valor inteiro" do CRM: reserva ainda sem sinal passa a pedir o valor total (Pix e comprovante do total)
+      if (pedeTotal && (d.status === 'Aguardando sinal' || d.status === 'Prazo vencido')) d.quitar = true;
       guardaNoCarrinho(Object.assign({}, velho, { codigo: codigo, destino: d.destino || velho.destino || '', data: d.data || velho.data || '', dia: velho.dia || '',
         pax: d.pax || velho.pax || 1, total: d.total, sinal: d.sinal, agora: d.quitar ? d.total : d.sinal, quitar: !!d.quitar, forma: d.forma || velho.forma || '',
         prazo: d.prazo || velho.prazo || new Date().toISOString(), status: d.status, k: k, nome: d.nome || velho.nome || '', restante: d.restante, quitarAte: d.quitarAte || '',
