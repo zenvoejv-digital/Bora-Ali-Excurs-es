@@ -853,39 +853,72 @@
   }
   $('bk-cpf').addEventListener('blur', function () { checaCpf($('bk-cpf'), $('bk-cpf-msg')); });
 
-  // CLIENTE QUE JÁ VIAJOU: com CPF + data de nascimento certos, busca o cadastro no banco
+  // CLIENTE QUE JÁ VIAJOU: com CPF ou RG + data de nascimento certos, busca o cadastro e a última reserva
   // e preenche só os campos que ainda estão vazios (nada do que a pessoa digitou é trocado).
-  var SUPA = (CONFIG.supabaseUrl || '').trim(), SUPA_KEY = (CONFIG.supabaseKey || '').trim(), ultimaBusca = '';
-  function buscarCadastro() {
-    var cpf = digits($('bk-cpf').value), nasc = $('bk-nasc').value, msg = $('bk-nasc-msg');
-    if (!SUPA || !SUPA_KEY || !cpfValido(cpf) || !/^\d{4}-\d{2}-\d{2}$/.test(nasc)) return;
-    var chave = cpf + '|' + nasc;
-    if (chave === ultimaBusca) return;
-    ultimaBusca = chave;
-    fetch(SUPA + '/rest/v1/rpc/buscar_cliente', {
+  var SUPA = (CONFIG.supabaseUrl || '').trim(), SUPA_KEY = (CONFIG.supabaseKey || '').trim(), ultimaBusca = {};
+  function consultaCadastro(doc, nasc, onde, pronto) {
+    if (!SUPA || !SUPA_KEY || !/^\d{4}-\d{2}-\d{2}$/.test(nasc)) return;
+    var d = String(doc || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+    if (/^\d{11}$/.test(d) ? !cpfValido(d) : d.length < 5) return;
+    var chave = d + '|' + nasc;
+    if (ultimaBusca[onde] === chave || ultimaBusca[onde + ':ok'] === nasc) return;
+    ultimaBusca[onde] = chave;
+    fetch(SUPA + '/rest/v1/rpc/buscar_cadastro', {
       method: 'POST', headers: { apikey: SUPA_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_cpf: cpf, p_nascimento: nasc })
-    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (!d) return;
+      body: JSON.stringify({ p_doc: d, p_nascimento: nasc })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (x) { if (x && x.status === 'ok') ultimaBusca[onde + ':ok'] = nasc; if (x) pronto(x); })
+      .catch(function () { /* sem internet ou banco fora: segue o preenchimento normal */ });
+  }
+  function preenche(campos) {
+    var n = 0;
+    Object.keys(campos).forEach(function (id) {
+      var el = $(id);
+      if (el && campos[id] && !String(el.value || '').trim()) { el.value = campos[id]; el.dispatchEvent(new Event('input', { bubbles: true })); n++; }
+    });
+    return n;
+  }
+  function buscarCadastro() {
+    var msg = $('bk-nasc-msg'), nasc = $('bk-nasc').value;
+    var cpf = digits($('bk-cpf').value), rg = $('bk-rg').value;
+    var doc = cpfValido(cpf) ? cpf : rg;
+    consultaCadastro(doc, nasc, 'contratante', function (d) {
       if (d.status === 'limite') { msg.textContent = 'Não conseguimos buscar seu cadastro agora. Preencha os dados normalmente.'; msg.style.color = '#B4520A'; return; }
       if (d.status !== 'ok') return;
-      var campos = { 'bk-nome': d.nome, 'bk-rg': d.rg, 'bk-tel': d.telefone && maskTel(d.telefone), 'bk-email': d.email,
+      if (d.cep && !$('bk-cep').value.trim()) ultimoCep = digits(d.cep); // não busca o CEP de novo por cima
+      var n = preenche({ 'bk-nome': d.nome, 'bk-cpf': d.cpf && maskCpf(d.cpf), 'bk-rg': d.rg, 'bk-tel': d.telefone && maskTel(d.telefone), 'bk-email': d.email,
         'bk-cep': d.cep && maskCep(d.cep), 'bk-rua': d.rua, 'bk-num': d.numero, 'bk-comp': d.complemento, 'bk-bairro': d.bairro,
-        'bk-cidade': d.cidade, 'bk-emg-nome': d.emg_nome, 'bk-emg-tel': d.emg_tel && maskTel(d.emg_tel) };
-      var n = 0;
-      Object.keys(campos).forEach(function (id) {
-        var el = $(id);
-        if (el && campos[id] && !el.value.trim()) { el.value = campos[id]; n++; }
-      });
-      if (d.cep) ultimoCep = digits(d.cep);
-      var primeiro = String(d.nome || '').split(/\s+/)[0];
-      msg.textContent = n ? 'Que bom te ver de novo' + (primeiro ? ', ' + primeiro : '') + '! Preenchemos seus dados: confira antes de enviar.' : '';
-      msg.style.color = '#1E5B37';
-    }).catch(function () { /* sem internet ou banco fora: segue o preenchimento normal */ });
+        'bk-cidade': d.cidade, 'bk-emg-nome': d.emg_nome, 'bk-emg-tel': d.emg_tel && maskTel(d.emg_tel) });
+      // mesmo ponto de embarque da última viagem, se ele existir nesta
+      var emb = $('bk-emb');
+      if (emb && !emb.value && d.embarque) {
+        var alvo = [].filter.call(emb.options, function (o) { return o.value && semAcentoMin(o.value) === semAcentoMin(d.embarque); })[0];
+        if (alvo) { emb.value = alvo.value; emb.dispatchEvent(new Event('change', { bubbles: true })); n++; }
+      }
+      var primeiro = capitalizar(String(d.nome || '').split(/\s+/)[0]);
+      if (n) { msg.textContent = 'Que bom te ver de novo' + (primeiro ? ', ' + primeiro : '') + '! Preenchemos seus dados: confira antes de enviar.'; msg.style.color = '#1E5B37'; }
+      updateSummary();
+    });
   }
   $('bk-cpf').addEventListener('blur', buscarCadastro);
+  $('bk-rg').addEventListener('blur', buscarCadastro);
   $('bk-nasc').addEventListener('change', buscarCadastro);
   $('bk-nasc').addEventListener('blur', buscarCadastro);
+  // acompanhante que já viajou: CPF ou RG + nascimento preenchem nome, CPF e RG dele
+  $('bk-acomps').addEventListener('focusout', function (e) {
+    var el = e.target, i = el.getAttribute && el.getAttribute('data-a'), k = el.getAttribute && el.getAttribute('data-k');
+    if (i == null || ['cpf', 'rg', 'nasc'].indexOf(k) < 0) return;
+    var id = 'bk-a' + (+i + 1) + '-';
+    var cpf = digits(($(id + 'cpf') || {}).value), rg = ($(id + 'rg') || {}).value, nasc = ($(id + 'nasc') || {}).value;
+    consultaCadastro(cpfValido(cpf) ? cpf : rg, nasc, 'a' + i, function (d) {
+      if (d.status !== 'ok' || !acomps[+i]) return;
+      var campos = { nome: d.nome, cpf: d.cpf && maskCpf(d.cpf), rg: d.rg };
+      Object.keys(campos).forEach(function (c) {
+        var inp = $(id + c);
+        if (inp && campos[c] && !String(inp.value || '').trim()) { inp.value = campos[c]; acomps[+i][c] = campos[c]; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+      });
+      updateSummary();
+    });
+  });
   // CEP: preenche rua, bairro e cidade automaticamente (ViaCEP)
   var ultimoCep = '';
   $('bk-cep').addEventListener('input', function (e) {
