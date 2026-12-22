@@ -1013,7 +1013,6 @@
     var f = lerFormulario();
     var miss = [];
     if (f.nome.split(/\s+/).length < 2) miss.push('nome completo');
-    if (!f.rg) miss.push('RG');
     if (!cpfValido(f.cpf)) miss.push(digits(f.cpf).length === 11 ? 'CPF válido' : 'CPF');
     if (!f.nasc) miss.push('data de nascimento');
     else if (contratanteMenor()) {
