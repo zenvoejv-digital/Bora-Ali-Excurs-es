@@ -595,3 +595,4 @@ html,body{overflow-x:clip}
 .bk-envio.ok { background: #E6F4EA; color: #1E5E3A; }
 .bk-envio.falhou { background: #FDECEC; color: #7A1010; }
 .bk-so-total{margin:0;background:#FFF1E6;border:1.5px solid #F47B20;color:#7A3608;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;line-height:1.45}
+.bk-loja{display:flex;flex-direction:column;gap:6px;background:#F3EEFF;border:1.5px solid #8B5CF6;border-radius:14px;padding:12px 14px}.bk-loja[hidden]{display:none}.bk-loja-nota{font-size:13px;color:#4C1D95}.bk-loja-nota a{color:#4C1D95;font-weight:700}

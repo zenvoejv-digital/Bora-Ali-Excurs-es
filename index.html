@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=27">
+<link rel="stylesheet" href="/assets/css/style.css?v=28">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -277,6 +277,11 @@ R. Mal. Deodoro da Fonseca, 1117 - Vila Nova</a>
 </div>
 
 <div id="bk-form" style="padding: 22px 24px 28px; display: flex; flex-direction: column; gap: 16px">
+<div id="bk-loja" class="bk-loja" hidden>
+<label class="f-label" for="bk-origem">Onde o cadastro está sendo feito?</label>
+<select id="bk-origem" class="f-input"><option value="loja">Na loja física (atendimento da Bora Ali)</option><option value="site">Pelo próprio cliente (site)</option></select>
+<span class="bk-loja-nota">Modo loja ativo neste aparelho. <a href="?loja=0" id="bk-loja-sair">Sair do modo loja</a></span>
+</div>
 <div style="display: flex; align-items: center; gap: 10px; padding-top: 6px"><span style="width: 28px; height: 28px; border-radius: 50%; background: #0A4D8C; color: #FFFFFF; font-family: 'Poppins', sans-serif; font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center">1</span><h3 style="font-family: 'Poppins', sans-serif; margin: 0; font-size: 18px; font-weight: 600; color: #0A4D8C">Dados do contratante</h3></div>
 
 <div style="display: flex; flex-direction: column; min-width: 0"><label class="f-label" for="bk-nome">Nome completo *</label><input id="bk-nome" class="f-input" type="text" autocomplete="name"></div>
@@ -509,7 +514,7 @@ Confirmar reserva
 <script src="/assets/js/data.js?v=13"></script>
 <script src="/assets/js/art.js"></script>
 <script src="/assets/js/autorizacao.js"></script>
-<script src="/assets/js/main.js?v=37"></script>
+<script src="/assets/js/main.js?v=38"></script>
 <script src="/assets/js/orcamento.js?v=2"></script>
 </body>
 </html>

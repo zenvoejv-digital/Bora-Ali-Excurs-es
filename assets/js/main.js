@@ -333,6 +333,14 @@
   var viagemAtual = null;
   var pax = 1, pagamento = '', parcelas = 1, lastFocus = null;
   // pagar agora: só o sinal (50%) ou o valor total (já fica quitado)
+  // MODO LOJA: aparelho da Bora Ali (aberto pelo botão "Nova reserva na loja" do CRM, ?loja=1)
+  var MODO_LOJA = false;
+  try {
+    if (/[?&]loja=1\b/.test(location.search)) localStorage.setItem('boraLoja', '1');
+    if (/[?&]loja=0\b/.test(location.search)) localStorage.removeItem('boraLoja');
+    MODO_LOJA = localStorage.getItem('boraLoja') === '1';
+  } catch (e) { MODO_LOJA = /[?&]loja=1\b/.test(location.search); }
+  function naLoja() { return MODO_LOJA && $('bk-origem') && $('bk-origem').value === 'loja'; }
   var quitar = false;
   function valorAgora() { return quitar ? total() : total() / 2; }
   // faltando 10 dias ou menos para a viagem: sem sinal, só o valor total (Pix à vista ou cartão)
@@ -679,6 +687,7 @@
     $('bk-form').hidden = false; $('bk-done').hidden = true;
     if ($('bk-esgotado')) $('bk-esgotado').hidden = true;
     $('bk-done').classList.remove('esgotou'); $('bk-done-title').textContent = 'Reserva enviada!';
+    if ($('bk-loja')) $('bk-loja').hidden = !MODO_LOJA;
     syncAcomps();
     $('bk-ok').checked = false; $('bk-news').checked = false;
     clearMessages();
@@ -1127,11 +1136,13 @@
         (quitou ? ' · valor total agora (' + brl(aPagar) + ')' : ' · sinal de 50% agora (' + brl(sinal) + '), restante até 10 dias antes')
     ]).join('\n'));
     linkCompleto = link;
-    window.open(linkResumo, '_blank', 'noopener');
+    reservaNaLoja = naLoja();
+    // na loja a equipe já está com o cliente: não abre o WhatsApp da Bora Ali
+    if (!reservaNaLoja) window.open(linkResumo, '_blank', 'noopener');
     // envia para a planilha ANTES de abrir o WhatsApp: no celular, abrir o app pode pausar a página
     if (PLANILHA) {
       var dados = {
-        tipo: 'reserva', codigo: codigo, atendente: numero,
+        tipo: 'reserva', codigo: codigo, atendente: numero, origem: naLoja() ? 'loja' : 'site',
         viagem: { id: v.id, destino: v.destino, data: v.data, dia: v.dia, valor: v.valor },
         contratante: {
           nome: f.nome, rg: f.rg, cpf: f.cpf, nascimento: fmtDate(f.nasc), idade: idade(f.nasc), telefone: f.tel, email: f.email,
@@ -1403,18 +1414,25 @@
     guardaPendente(pago || vencido ? null : st);
   }
   // situação do registro da reserva (tela final): enviando, ok ou falhou (aí mostra o WhatsApp como reserva)
-  var linkResumo = '', linkCompleto = '';
+  var linkResumo = '', linkCompleto = '', reservaNaLoja = false;
   function situacaoEnvio(estado) {
     var el = $('bk-envio'); if (!el) return;
     el.className = 'bk-envio' + (estado === 'ok' ? ' ok' : estado === 'falhou' ? ' falhou' : '');
     el.hidden = !estado;
-    el.textContent = estado === 'ok' ? 'Reserva registrada ✓ Abrimos o WhatsApp da Bora Ali com o resumo da reserva: toque em enviar. Agora é só pagar e enviar o comprovante aqui embaixo.'
+    el.textContent = estado === 'ok' && reservaNaLoja ? 'Reserva da loja registrada ✓ Abra no CRM para marcar o pagamento recebido e mandar o contrato para o WhatsApp do cliente.'
+      : estado === 'ok' ? 'Reserva registrada ✓ Abrimos o WhatsApp da Bora Ali com o resumo da reserva: toque em enviar. Agora é só pagar e enviar o comprovante aqui embaixo.'
       : estado === 'falhou' ? 'Não conseguimos registrar a reserva pela internet. Toque no botão abaixo para enviar a reserva completa pelo WhatsApp.'
       : 'Registrando a sua reserva…';
     // falhou: manda a reserva completa; senão, reabre o resumo curto
     $('bk-reopen').hidden = !estado;
     $('bk-reopen').href = estado === 'falhou' ? linkCompleto : linkResumo;
     $('bk-reopen').textContent = estado === 'falhou' ? 'Enviar a reserva pelo WhatsApp' : 'Abrir o WhatsApp de novo';
+    // na loja: atalho para a reserva no CRM (pagamento recebido + contrato para o cliente)
+    if (reservaNaLoja && estado !== 'falhou' && CRM_URL) {
+      $('bk-reopen').hidden = estado !== 'ok';
+      $('bk-reopen').href = CRM_URL + '/reservas/' + encodeURIComponent($('bk-code').textContent || '');
+      $('bk-reopen').textContent = 'Abrir no CRM e enviar o contrato';
+    }
   }
   // a viagem lotou enquanto o cliente preenchia: não pede pagamento, oferece lista de espera
   function reservaEsgotada(v) {
