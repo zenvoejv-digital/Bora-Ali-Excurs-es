@@ -954,7 +954,7 @@
     if (!acomps.length) return [];
     return ['Acompanhantes (' + acomps.length + '):'].concat(acomps.map(function (a) {
       var id = idadeNaViagem(a.nasc, v), p = precoAcomp(v, a) || {};
-      var nome = String(a.nome || '').trim() + (id != null && id < 18 ? ' (' + id + (id === 1 ? ' ano' : ' anos') + ')' : '');
+      var nome = String(a.nome || '').trim() + (id != null && id < 18 ? ' (' + (id === 0 ? 'menos de 1 ano' : id + (id === 1 ? ' ano' : ' anos')) + ')' : '');
       if (p.pendente) return '• ' + nome + ' · valor a confirmar';
       if (!(p.valor > 0)) return '• ' + nome + ' · criança de colo, isenta pela idade';
       return '• ' + nome + ' · ' + (p.infantil ? 'criança, ' : '') + brl(p.valor) + (p.niver ? ' (com desconto de aniversário)' : '');
