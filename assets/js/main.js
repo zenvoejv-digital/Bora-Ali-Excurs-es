@@ -335,8 +335,17 @@
   // pagar agora: só o sinal (50%) ou o valor total (já fica quitado)
   var quitar = false;
   function valorAgora() { return quitar ? total() : total() / 2; }
+  // faltando 10 dias ou menos para a viagem: sem sinal, só o valor total (Pix à vista ou cartão)
+  var DIAS_SO_TOTAL = 10;
+  function diasAteViagem(v) {
+    if (!v) return null;
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.dataIda || ''), d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : dataDaViagem(v);
+    var hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+    return Math.round((d - hoje) / 86400000);
+  }
+  function soValorTotal(v) { var n = diasAteViagem(v); return n != null && n <= DIAS_SO_TOTAL; }
   document.querySelectorAll('input[name="bk-quanto"]').forEach(function (r) {
-    r.addEventListener('change', function () { quitar = this.value === 'total' && this.checked; updateSummary(); });
+    r.addEventListener('change', function () { quitar = soValorTotal(viagemAtual) || (this.value === 'total' && this.checked); updateSummary(); });
   });
   var acomps = [];   // dados de cada acompanhante
 
@@ -643,7 +652,18 @@
     $('bk-opt-sinal').textContent = brl(total() / 2);
     $('bk-opt-resto').textContent = brl(total() - total() / 2);
     $('bk-opt-total').textContent = brl(total());
-    document.querySelectorAll('input[name="bk-quanto"]').forEach(function (r) { r.checked = (r.value === 'total') === quitar; });
+    var soTotal = soValorTotal(viagemAtual);
+    if (soTotal) quitar = true;
+    document.querySelectorAll('input[name="bk-quanto"]').forEach(function (r) {
+      r.checked = (r.value === 'total') === quitar;
+      if (r.value === 'sinal') { r.disabled = soTotal; r.closest('label').hidden = soTotal; }
+    });
+    var avisoTotal = $('bk-so-total');
+    if (avisoTotal) {
+      var dias = diasAteViagem(viagemAtual);
+      avisoTotal.hidden = !soTotal;
+      avisoTotal.textContent = soTotal ? (dias <= 0 ? 'A viagem é hoje' : 'Faltam ' + dias + (dias === 1 ? ' dia' : ' dias') + ' para a viagem') + ': o pagamento é do valor total, à vista no Pix ou no cartão (sem a opção de sinal).' : '';
+    }
     $('bk-sinal-terms').textContent = brl(total() / 2);
     renderPays();
     if (pagamento === 'credito') renderParcelas();
@@ -653,7 +673,7 @@
 
   function openBooking(v) {
     viagemAtual = v;
-    pax = 1; pagamento = ''; parcelas = 1; acomps = []; quitar = false;
+    pax = 1; pagamento = ''; parcelas = 1; acomps = []; quitar = soValorTotal(v);
     // mantém os dados pessoais já digitados; limpa o resto
     $('bk-obs').value = ''; $('bk-saude').value = '';
     $('bk-form').hidden = false; $('bk-done').hidden = true;

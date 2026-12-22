@@ -594,3 +594,4 @@ html,body{overflow-x:clip}
 .bk-envio { margin: 0; font-size: 15px; line-height: 1.55; color: #33445A; background: #EEF5FC; border-radius: 14px; padding: 12px 14px; }
 .bk-envio.ok { background: #E6F4EA; color: #1E5E3A; }
 .bk-envio.falhou { background: #FDECEC; color: #7A1010; }
+.bk-so-total{margin:0;background:#FFF1E6;border:1.5px solid #F47B20;color:#7A3608;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;line-height:1.45}
