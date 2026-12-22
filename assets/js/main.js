@@ -1057,7 +1057,9 @@
       'Código: ' + codigo,
       'WhatsApp: ' + f.tel,
       'Viagem: ' + v.destino + ' · ' + [v.data, v.dia].filter(Boolean).join(' '),
-      'Valor: ' + brl(total())
+      'Valor: ' + brl(total()),
+      'Pagamento: ' + (pagamento === 'credito' ? 'Cartão de crédito em ' + parcelas + 'x' : nomes[pagamento]) +
+        (quitou ? ' · valor total agora (' + brl(aPagar) + ')' : ' · sinal de 50% agora (' + brl(sinal) + '), restante até 10 dias antes')
     ].join('\n'));
     linkCompleto = link;
     window.open(linkResumo, '_blank', 'noopener');
