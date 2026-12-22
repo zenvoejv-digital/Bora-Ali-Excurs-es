@@ -151,7 +151,7 @@
   function comIdade(iso) {
     // idade no dia do passeio (é ela que define o valor da criança)
     var a = viagemAtual ? idadeNaViagem(iso, viagemAtual) : idade(iso);
-    return fmtDate(iso) + (a == null ? '' : ' (' + a + (a === 1 ? ' ano' : ' anos') + (a < 12 ? ', criança' : '') + ')');
+    return fmtDate(iso) + (a == null ? '' : ' (' + anosTxt(a) + (a < 12 ? ', criança' : '') + ')');
   }
   function maskCep(v) { var d = digits(v).slice(0, 8); return d.length > 5 ? d.slice(0, 5) + '-' + d.slice(5) : d; }
   function semAcento(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, '').toUpperCase(); }
@@ -431,12 +431,26 @@
     return a;
   }
   // devolve { valor, rotulo } de um passageiro
-  function anosTxt(n) { return n + (n === 1 ? ' ano' : ' anos'); }
+  function anosTxt(n) { return n === 0 ? 'menos de 1 ano' : n + (n === 1 ? ' ano' : ' anos'); }
+  // bebê: meses completos no dia da viagem ("4 meses")
+  function mesesNaViagem(iso, v) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+    if (!m) return null;
+    var d = dataDaViagem(v), meses = (d.getFullYear() - +m[1]) * 12 + (d.getMonth() + 1 - +m[2]);
+    if (d.getDate() < +m[3]) meses--;
+    return meses >= 0 && meses < 12 ? meses : null;
+  }
+  function idadeTxt(iso, v) {
+    var id = idadeNaViagem(iso, v);
+    if (id !== 0) return id == null ? '' : anosTxt(id);
+    var ms = mesesNaViagem(iso, v);
+    return ms == null ? 'menos de 1 ano' : ms === 0 ? 'recém-nascido' : ms + (ms === 1 ? ' mês' : ' meses');
+  }
   function isentaDe(cri) { return cri.isentaAte != null && cri.isentaAte !== '' ? +cri.isentaAte : ((cri.faixas || []).length ? -1 : ISENTA_ATE); }
   function precoPassageiro(v, idade) {
     var cri = v.criancas || {}, faixas = cri.faixas || [], i;
     if (idade == null || idade < 0) return { valor: v.valor, rotulo: 'preencha a data de nascimento', pendente: true };
-    if (idade <= isentaDe(cri)) return { valor: 0, rotulo: 'isento (' + anosTxt(idade) + ', no colo)', infantil: true };
+    if (idade <= isentaDe(cri)) return { valor: 0, rotulo: 'isento (' + anosTxt(idade) + ', no colo)', infantil: true, colo: true };
     for (i = 0; i < faixas.length; i++) {
       var f = faixas[i];
       if (idade < f.de || idade > f.ate) continue;
@@ -983,7 +997,7 @@
     if (!acomps.length) return [];
     return ['Acompanhantes (' + acomps.length + '):'].concat(acomps.map(function (a) {
       var id = idadeNaViagem(a.nasc, v), p = precoAcomp(v, a) || {};
-      var nome = String(a.nome || '').trim() + (id != null && id < 18 ? ' (' + (id === 0 ? 'menos de 1 ano' : id + (id === 1 ? ' ano' : ' anos')) + ')' : '');
+      var nome = String(a.nome || '').trim() + (id != null && id < 18 ? ' (' + idadeTxt(a.nasc, v) + ')' : '');
       if (p.pendente) return '• ' + nome + ' · valor a confirmar';
       if (!(p.valor > 0)) return '• ' + nome + ' · criança de colo, isenta pela idade';
       return '• ' + nome + ' · ' + (p.infantil ? 'criança, ' : '') + brl(p.valor) + (p.niver ? ' (com desconto de aniversário)' : '');
