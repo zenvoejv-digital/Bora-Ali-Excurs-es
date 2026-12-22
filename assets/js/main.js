@@ -1459,7 +1459,10 @@
         acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! O prazo do sinal da reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + ') encerrou. Ainda tem vaga?')) + '" target="_blank" rel="noopener">Falar com a Bora Ali</a>' +
           '<button type="button" class="car-btn leve" data-car-tirar="' + i + '">Tirar da lista</button>';
       } else if (sit === 'cancelada') {
-        acoes += '<button type="button" class="car-btn leve" data-car-tirar="' + i + '">Tirar da lista</button>';
+        // reserva perdida volta com o comprovante certo (o CRM lê o valor e confere se ainda tem vaga)
+        if (r.k || DEMO) acoes += '<button type="button" class="car-btn" data-car-anexo="' + i + '">Já paguei: anexar comprovante</button>';
+        acoes += '<a class="car-btn" href="' + esc(waDe(r, 'Olá! A reserva ' + r.codigo + ' (' + r.destino + ', ' + r.data + ') foi cancelada, mas eu paguei. Ainda tem vaga?')) + '" target="_blank" rel="noopener">Falar com a Bora Ali</a>' +
+          '<button type="button" class="car-btn leve" data-car-tirar="' + i + '">Tirar da lista</button>';
       } else {
         var ct = r.ct || (r.k ? '/contrato?c=' + encodeURIComponent(r.codigo) + '&k=' + encodeURIComponent(r.k) : '');
         if (sit === 'sinal') {
