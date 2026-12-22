@@ -1050,6 +1050,17 @@
     var numero = NUMEROS.indexOf(escolhido) >= 0 ? escolhido : atendente();
     fixaAtendente(numero);
     var link = 'https://wa.me/' + numero + '?text=' + encodeURIComponent(lines.join('\n'));
+    // aviso curto para a Bora Ali no WhatsApp (os dados completos vão para o CRM)
+    linkResumo = 'https://wa.me/' + numero + '?text=' + encodeURIComponent([
+      '*Nova reserva pelo site*',
+      'Nome: ' + f.nome,
+      'Código: ' + codigo,
+      'WhatsApp: ' + f.tel,
+      'Viagem: ' + v.destino + ' · ' + [v.data, v.dia].filter(Boolean).join(' '),
+      'Valor: ' + brl(total())
+    ].join('\n'));
+    linkCompleto = link;
+    window.open(linkResumo, '_blank', 'noopener');
     // envia para a planilha ANTES de abrir o WhatsApp: no celular, abrir o app pode pausar a página
     if (PLANILHA) {
       var dados = {
@@ -1127,7 +1138,6 @@
     $('bk-aut-list').innerHTML = menores.map(function (a, n) {
       return '<button type="button" data-aut="' + n + '" class="btn" style="font-family: inherit; cursor: pointer; border: none; background: #F47B20; color: #06284D; font-weight: 800; font-size: 15px; padding: 12px 18px; border-radius: 999px; min-height: 48px">Imprimir autorização de ' + esc(a.nome.trim().split(/\s+/)[0]) + (exigeFirma(a, v) ? ' (firma reconhecida)' : '') + '</button>';
     }).join('') + (menores.length > 1 ? '<button type="button" data-aut="todas" class="btn" style="font-family: inherit; cursor: pointer; border: 2px solid #F47B20; background: #FFFFFF; color: #7A3608; font-weight: 800; font-size: 15px; padding: 10px 18px; border-radius: 999px; min-height: 48px">Imprimir todas</button>' : '');
-    $('bk-reopen').href = link;
     var temPix = !!String(PIX.chave || '').trim();
     $('bk-pix-block').hidden = !temPix; $('bk-pix-none').hidden = temPix;
     $('bk-done-sinal').textContent = brl(aPagar); $('bk-done-sinal2').textContent = brl(aPagar);
@@ -1326,14 +1336,18 @@
     guardaPendente(pago || vencido ? null : st);
   }
   // situação do registro da reserva (tela final): enviando, ok ou falhou (aí mostra o WhatsApp como reserva)
+  var linkResumo = '', linkCompleto = '';
   function situacaoEnvio(estado) {
     var el = $('bk-envio'); if (!el) return;
     el.className = 'bk-envio' + (estado === 'ok' ? ' ok' : estado === 'falhou' ? ' falhou' : '');
     el.hidden = !estado;
-    el.textContent = estado === 'ok' ? 'Reserva registrada ✓ A Bora Ali já recebeu todos os seus dados. Agora é só pagar e enviar o comprovante aqui embaixo.'
-      : estado === 'falhou' ? 'Não conseguimos registrar a reserva pela internet. Toque no botão abaixo para enviar a reserva pelo WhatsApp.'
+    el.textContent = estado === 'ok' ? 'Reserva registrada ✓ Abrimos o WhatsApp da Bora Ali com o resumo da reserva: toque em enviar. Agora é só pagar e enviar o comprovante aqui embaixo.'
+      : estado === 'falhou' ? 'Não conseguimos registrar a reserva pela internet. Toque no botão abaixo para enviar a reserva completa pelo WhatsApp.'
       : 'Registrando a sua reserva…';
-    $('bk-reopen').hidden = estado !== 'falhou';
+    // falhou: manda a reserva completa; senão, reabre o resumo curto
+    $('bk-reopen').hidden = !estado;
+    $('bk-reopen').href = estado === 'falhou' ? linkCompleto : linkResumo;
+    $('bk-reopen').textContent = estado === 'falhou' ? 'Enviar a reserva pelo WhatsApp' : 'Abrir o WhatsApp de novo';
   }
   // a viagem lotou enquanto o cliente preenchia: não pede pagamento, oferece lista de espera
   function reservaEsgotada(v) {
