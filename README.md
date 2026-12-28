@@ -5,7 +5,7 @@ Site estático da **Bora Ali Excursões** (Salto/SP): agenda de excursões por c
 Recursos da reserva:
 - cadastro do contratante (com CEP que preenche o endereço sozinho e conferência de CPF), acompanhantes opcionais, contato de emergência e necessidades especiais;
 - código de reserva (ex.: `BA-K3F9Q2`) na mensagem e na planilha;
-- tela final com **Pix copia e cola** do sinal de 50%, já com o valor;
+- tela final com **QR Code do Pix** e copia e cola (sinal de 50% ou valor total), já com o valor; o mesmo QR Code fica em "Minhas reservas";
 - cada cliente fica com um gestor só: o primeiro contato sorteia um dos dois WhatsApps e o site guarda; dúvidas, reserva, comprovante, lista de espera e contrato vão sempre para o mesmo número (na reserva o cliente também pode dizer com quem já está falando);
 - **opcional:** planilha Google que recebe as reservas, conta as vagas ("Restam X vagas", "Esgotado" e lista de espera), deixa editar a agenda e gera a lista de embarque.
 
@@ -28,6 +28,7 @@ assets/
   js/data.js            AGENDA DE VIAGENS e configurações (é aqui que se edita)
   js/art.js             ilustrações animadas (SVG) de cada destino e categoria
   js/main.js            filtro, cards e aba de reserva
+  js/qrcode.js          desenha o QR Code do Pix (biblioteca qrcode-generator, licença MIT)
   img/                  logo, imagens de fundo e imagem de compartilhamento
 google-apps-script/
   Codigo.gs             script da planilha de reservas

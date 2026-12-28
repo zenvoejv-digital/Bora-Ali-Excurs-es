@@ -24,7 +24,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/assets/css/style.css?v=28">
+<link rel="stylesheet" href="/assets/css/style.css?v=29">
 <script type="application/ld+json">
 {
  "@context": "https://schema.org",
@@ -413,7 +413,7 @@ R. Mal. Deodoro da Fonseca, 1117 - Vila Nova</a>
 <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></svg>
 Confirmar reserva
 </button>
-<span style="font-size: 13px; color: #55657A; text-align: center">Nenhum pagamento é feito no site. Depois de enviar, você vê o valor a pagar e como pagar.</span>
+<span style="font-size: 13px; color: #55657A; text-align: center">Depois de confirmar, o QR Code do Pix aparece aqui mesmo para você pagar na hora.</span>
 </div>
 <div id="bk-done" hidden style="padding: 26px 24px 32px; display: flex; flex-direction: column; gap: 18px">
 <div style="display: flex; align-items: center; gap: 14px">
@@ -436,20 +436,24 @@ Confirmar reserva
 <span id="bk-sinal-status" role="status" style="font-size: 14px; line-height: 1.5; color: #DCE9F7"></span>
 </div>
 
+<div id="bk-pix-block" class="pix-bloco" hidden>
+<span class="pix-tit"><span id="bk-pix-o-que">Pague o sinal de</span> <span id="bk-done-sinal"></span> por Pix</span>
+<p id="bk-pix-cartao" class="pix-dica" hidden>Escolheu cartão? A Bora Ali combina o pagamento com você no WhatsApp. Se preferir, pague agora mesmo por Pix:</p>
+<div id="bk-pix-qr" class="pix-qr"></div>
+<p class="pix-dica">Abra o app do seu banco, escolha <strong>Pix › Ler QR Code</strong> e aponte a câmera. O valor já vem preenchido.</p>
+<label class="f-label" for="bk-pix-code" style="margin: 0">Está no celular? Copie o código e pague no app do banco</label>
+<textarea id="bk-pix-code" class="f-input" rows="5" readonly style="font-family: ui-monospace, monospace; font-size: 13px; resize: none"></textarea>
+<button type="button" id="bk-copy" class="btn" style="font-family: inherit; border: none; cursor: pointer; background: #F47B20; color: #06284D; font-weight: 800; font-size: 16px; padding: 12px 20px; border-radius: 999px; min-height: 48px">Copiar código Pix</button>
+<span class="f-hint" style="margin: 0">No app do banco, escolha <strong>Pix › Copia e cola</strong>. Chave: <span id="bk-pix-key"></span></span>
+<span id="bk-pix-demo" hidden style="align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: #7A3608; background: #FFE2C4; padding: 4px 10px; border-radius: 999px">DEMONSTRAÇÃO · chave Pix fictícia</span>
+</div>
+
 <div id="bk-aut" hidden style="background: #FFF8F1; border: 1.5px solid #F47B20; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
 <span style="font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 17px; color: #7A3608">Autorização para menor de idade</span>
 <p style="margin: 0; font-size: 15px; line-height: 1.55; color: #33445A">Imprima a autorização, peça para o responsável assinar e entregue no embarque. <strong>Sem ela, o menor não embarca.</strong></p>
 <div id="bk-aut-list" style="display: flex; flex-wrap: wrap; gap: 10px"></div>
 </div>
 
-<div id="bk-pix-block" hidden style="background: #EEF5FC; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
-<span style="font-family: 'Poppins', sans-serif; font-weight: 600; font-size: 17px; color: #0A4D8C"><span id="bk-pix-o-que">Pague o sinal de</span> <span id="bk-done-sinal"></span> por Pix</span>
-<label class="f-label" for="bk-pix-code" style="margin: 0">Pix copia e cola</label>
-<textarea id="bk-pix-code" class="f-input" rows="3" readonly style="font-family: ui-monospace, monospace; font-size: 13px; resize: none"></textarea>
-<button type="button" id="bk-copy" class="btn" style="font-family: inherit; border: none; cursor: pointer; background: #F47B20; color: #06284D; font-weight: 800; font-size: 16px; padding: 12px 20px; border-radius: 999px; min-height: 48px">Copiar código Pix</button>
-<span class="f-hint" style="margin: 0">No app do banco, escolha <strong>Pix › Copia e cola</strong>. Chave: <span id="bk-pix-key"></span></span>
-<span id="bk-pix-demo" hidden style="align-self: flex-start; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; color: #7A3608; background: #FFE2C4; padding: 4px 10px; border-radius: 999px">DEMONSTRAÇÃO · chave Pix fictícia</span>
-</div>
 <div id="bk-pix-none" hidden style="background: #EEF5FC; border-radius: 18px; padding: 18px; font-size: 15px; line-height: 1.55; color: #33445A"><span id="bk-none-o-que">O sinal é de</span> <strong id="bk-done-sinal2"></strong>. A Bora Ali envia os dados para pagamento pelo WhatsApp.</div>
 <section id="bk-comp-box" class="comp-box" aria-labelledby="bk-comp-tit">
 <span class="comp-passo">Último passo</span>
@@ -514,7 +518,8 @@ Confirmar reserva
 <script src="/assets/js/data.js?v=13"></script>
 <script src="/assets/js/art.js"></script>
 <script src="/assets/js/autorizacao.js?v=2"></script>
-<script src="/assets/js/main.js?v=40"></script>
+<script src="/assets/js/qrcode.js?v=1"></script>
+<script src="/assets/js/main.js?v=41"></script>
 <script src="/assets/js/orcamento.js?v=2"></script>
 </body>
 </html>

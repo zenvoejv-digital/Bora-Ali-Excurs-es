@@ -596,3 +596,16 @@ html,body{overflow-x:clip}
 .bk-envio.falhou { background: #FDECEC; color: #7A1010; }
 .bk-so-total{margin:0;background:#FFF1E6;border:1.5px solid #F47B20;color:#7A3608;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;line-height:1.45}
 .bk-loja{display:flex;flex-direction:column;gap:6px;background:#F3EEFF;border:1.5px solid #8B5CF6;border-radius:14px;padding:12px 14px}.bk-loja[hidden]{display:none}.bk-loja-nota{font-size:13px;color:#4C1D95}.bk-loja-nota a{color:#4C1D95;font-weight:700}
+
+/* QR Code do Pix (tela final da reserva e "Minhas reservas") */
+.pix-bloco{background:#EEF5FC;border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.pix-bloco[hidden]{display:none}
+.pix-tit{font-family:'Poppins',sans-serif;font-weight:600;font-size:17px;color:#0A4D8C}
+.pix-qr{align-self:center;width:min(260px,100%);margin:0 auto;background:#FFFFFF;border:1px solid #D6E4F2;border-radius:16px;padding:8px;box-sizing:border-box}
+.pix-qr[hidden]{display:none}
+.pix-qr svg{display:block;width:100%;height:auto}
+.pix-dica{margin:0;font-size:14px;line-height:1.5;color:#33445A;text-align:center}
+.car-pix{background:#EEF5FC;border-radius:14px;padding:12px}
+.car-pix summary{cursor:pointer;font-weight:700;font-size:14px;color:#0A4D8C;min-height:28px}
+.car-pix .pix-qr{width:min(220px,100%);margin:8px auto}
+.car-pix-cod{display:block;margin-top:8px;padding:8px 10px;background:#FFFFFF;border:1px solid #D6E4F2;border-radius:10px;font-size:12px;line-height:1.45;color:#33445A;word-break:break-all;user-select:all}

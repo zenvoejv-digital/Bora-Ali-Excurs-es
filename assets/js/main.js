@@ -189,6 +189,17 @@
     }
     return payload + ('000' + crc.toString(16).toUpperCase()).slice(-4);
   }
+  // QR Code do Pix (o mesmo código do copia e cola), desenhado em SVG para ficar nítido em qualquer tela
+  function qrPix(codigo) {
+    if (typeof window.qrcode !== 'function') return '';   // biblioteca não carregou: fica só o copia e cola
+    try {
+      var q = window.qrcode(0, 'M'); q.addData(codigo, 'Byte'); q.make();
+      var n = q.getModuleCount(), borda = 4, d = '';
+      for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (q.isDark(y, x)) d += 'M' + (x + borda) + ' ' + (y + borda) + 'h1v1h-1z';
+      var t = n + borda * 2;
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + t + ' ' + t + '" role="img" aria-label="QR Code do Pix" shape-rendering="crispEdges"><rect width="' + t + '" height="' + t + '" fill="#FFFFFF"/><path d="' + d + '" fill="#000000"/></svg>';
+    } catch (e) { return ''; }
+  }
   function vagasRestantes(v) {
     if (typeof v.vagas !== 'number' || !(v.vagas > 0)) return null;
     return Math.max(0, v.vagas - (ocupadas[v.id] || 0));
@@ -1236,7 +1247,12 @@
     $('bk-none-o-que').textContent = quitou ? 'O valor total é de' : 'O sinal é de';
     $('bk-passo1').textContent = (quitou ? 'Pague o valor total' : 'Pague o sinal de 50%') + ' pelo Pix (QR Code ou copia e cola) antes do contador zerar. O Pix cai direto na conta da Bora Ali no Bradesco.';
     $('bk-passo3').textContent = quitou ? 'Pronto: a viagem fica paga. O horário de embarque chega pelo WhatsApp.' : 'O restante é pago até 10 dias antes da viagem. O horário de embarque chega pelo WhatsApp.';
-    if (temPix) { $('bk-pix-code').value = pixCopiaECola(aPagar, codigo); $('bk-pix-key').textContent = chavePixTexto(); }
+    if (temPix) {
+      var codPix = pixCopiaECola(aPagar, codigo);
+      $('bk-pix-code').value = codPix; $('bk-pix-key').textContent = chavePixTexto();
+      $('bk-pix-qr').innerHTML = qrPix(codPix); $('bk-pix-qr').hidden = !$('bk-pix-qr').innerHTML;
+      $('bk-pix-cartao').hidden = pagamento === 'pix';
+    }
     $('bk-copy').textContent = 'Copiar código Pix';
     $('bk-pix-demo').hidden = !DEMO;
     $('bk-comprovante').href = 'https://wa.me/' + (numero || atendente()) + '?text=' + encodeURIComponent('Olá! Paguei ' + oQue + ' (' + brl(aPagar) + ') da reserva ' + codigo + ' (' + v.destino + ', ' + v.data + '). Segue o comprovante do Pix.');
@@ -1411,6 +1427,8 @@
     $('bk-sinal-titulo').textContent = pago ? (st.status === 'Pago' ? 'Reserva confirmada e paga!' : 'Reserva confirmada!') : vencido ? 'Prazo para pagar encerrado' : 'Pague ' + (st.quitar ? 'o valor total de ' : 'o sinal de ') + brl(st.sinal) + ' para garantir a sua vaga';
     $('bk-cont').textContent = pago ? (st.status === 'Pago' ? 'Tudo pago ✓' : 'Sinal pago ✓') : contador(resta);
     $('bk-cont-ate').textContent = pago || vencido ? '' : 'restam · ' + ateQuando(st.prazo);
+    // pago ou com o prazo encerrado: tira o QR Code para ninguém pagar de novo (ou pagar uma vaga já liberada)
+    $('bk-pix-block').hidden = pago || vencido || !String(PIX.chave || '').trim();
     var temLink = !!st.link && !pago && !vencido;
     $('bk-paylink').hidden = !temLink;
     $('bk-paylink').href = st.link && st.link !== '#demo' ? st.link : '#';
@@ -1421,7 +1439,7 @@
       : vencido
         ? 'A vaga pode ter sido liberada. Se você já pagou, anexe o comprovante abaixo ou mande no WhatsApp com o código ' + st.codigo + '.'
         : (st.link ? 'Pelo link (Pix ou cartão), a confirmação é automática e esta tela atualiza sozinha.'
-          : (String(PIX.chave || '').trim() ? 'Pague por Pix abaixo e anexe o comprovante aqui mesmo: a reserva é confirmada na hora.' : 'A Bora Ali manda os dados para pagamento no WhatsApp. Pague e mande o comprovante.') +
+          : (String(PIX.chave || '').trim() ? 'Pague pelo QR Code abaixo e anexe o comprovante aqui mesmo: a reserva é confirmada na hora.' : 'A Bora Ali manda os dados para pagamento no WhatsApp. Pague e mande o comprovante.') +
             (PLANILHA ? ' Quando a Bora Ali confirmar, esta tela atualiza sozinha.' : ''));
     if (pago || vencido) { clearInterval(sinalTimer); clearInterval(sinalPoll); }
     guardaPendente(pago || vencido ? null : st);
@@ -1550,6 +1568,15 @@
     $('cart-btn').setAttribute('aria-label', 'Minhas reservas' + (l.length ? ': ' + l.length + (l.length === 1 ? ' reserva' : ' reservas') + (abertas ? ', ' + abertas + ' aguardando o sinal' : '') : ''));
   }
   function waDe(r, texto) { return 'https://wa.me/' + (r.wa || atendente()) + '?text=' + encodeURIComponent(texto); }
+  // QR Code e copia e cola dentro do cartão da reserva
+  function codigoPixDe(r, doRestante) { return pixCopiaECola(doRestante ? restanteDe(r) : (r.agora || r.sinal), r.codigo + (doRestante ? 'R' : '')); }
+  function pixNoCartao(r, doRestante, aberto) {
+    var cod = codigoPixDe(r, doRestante), qr = qrPix(cod);
+    if (!qr) return '';
+    return '<details class="car-pix"' + (aberto ? ' open' : '') + '><summary>QR Code do Pix ' + (doRestante ? 'do restante' : r.quitar ? 'do valor total' : 'do sinal') + '</summary>' +
+      '<div class="pix-qr">' + qr + '</div><p class="pix-dica">No app do banco: <strong>Pix › Ler QR Code</strong>. No celular, use o código abaixo em <strong>Pix › Copia e cola</strong>.</p>' +
+      '<code class="car-pix-cod">' + esc(cod) + '</code></details>';
+  }
   function pintaCarrinho() {
     var l = lerCarrinho(), temPix = !!String(PIX.chave || '').trim();
     if (!l.length) {
@@ -1599,7 +1626,7 @@
         '<h3>' + esc(r.destino) + '</h3>' +
         '<p class="car-meta">' + esc([r.data, r.dia].filter(Boolean).join(' · ')) + ' · ' + (r.pax === 1 ? '1 passageiro' : r.pax + ' passageiros') + (r.nome ? ' · ' + esc(r.nome) : '') + '</p>' +
         '<div class="car-valores"><span>Total <strong>' + brl(r.total) + '</strong></span>' + (r.quitar ? '<span>Pagamento <strong>valor total</strong></span>' : '<span>Sinal <strong>' + brl(r.sinal) + '</strong></span>') + (r.forma ? '<span>' + esc(r.forma) + '</span>' : '') + '</div>' +
-        aviso + '<div class="car-acoes">' + acoes + '</div><span class="car-copiado" data-car-copiado="' + i + '" aria-live="polite"></span></article>';
+        aviso + (temPix && sit === 'aguardando' ? pixNoCartao(r, false, i === 0) : temPix && sit === 'sinal' && restanteDe(r) > 0 ? pixNoCartao(r, true, false) : '') + '<div class="car-acoes">' + acoes + '</div><span class="car-copiado" data-car-copiado="' + i + '" aria-live="polite"></span></article>';
     }).join('');
   }
   function conferirCarrinho() {
@@ -1653,7 +1680,7 @@
     if (px) {
       var r = lerCarrinho()[+px.getAttribute('data-car-pix')]; if (!r) return;
       var doRestante = px.getAttribute('data-parte') === 'restante';
-      var cod = pixCopiaECola(doRestante ? restanteDe(r) : (r.agora || r.sinal), r.codigo + (doRestante ? 'R' : '')), aviso = carrinho.querySelector('[data-car-copiado="' + px.getAttribute('data-car-pix') + '"]');
+      var cod = codigoPixDe(r, doRestante), aviso = carrinho.querySelector('[data-car-copiado="' + px.getAttribute('data-car-pix') + '"]');
       var ok = function () { aviso.textContent = 'Pix copia e cola copiado! No app do banco, escolha Pix › Copia e cola. Depois mande o comprovante.'; };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(cod).then(ok, function () { aviso.textContent = cod; });
       else aviso.textContent = cod;
