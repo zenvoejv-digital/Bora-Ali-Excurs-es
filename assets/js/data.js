@@ -68,7 +68,8 @@ window.BORA_CONFIG = {
   // Passou do prazo sem pagar, a planilha libera a vaga. Use o mesmo valor de PRAZO_SINAL_HORAS no Apps Script.
   prazoSinalHoras: 24,
 
-  // Aniversariante no mês do passeio: desconto automático no valor dessa pessoa (contratante ou acompanhante)
+  // Aniversariante no mês do passeio: desconto automático no valor dessa pessoa (contratante ou acompanhante).
+  // Reserva com esse desconto só aceita Pix.
   descontoAniversario: { ativo: true, percentual: 10 },
 
   // Mostrar "Restam X vagas" quando sobrarem até este número de lugares

@@ -514,8 +514,12 @@
     return t.join(' · ');
   }
 
+  // desconto de aniversariante (contratante ou acompanhante): a reserva é paga somente no Pix
+  function soPix() { return precosDaReserva().some(function (p) { return p.niver; }); }
   function renderPays() {
-    $('bk-pays').innerHTML = PAGAMENTOS.map(function (p) {
+    var travado = soPix();
+    $('bk-so-pix').hidden = !travado;
+    $('bk-pays').innerHTML = PAGAMENTOS.filter(function (p) { return !travado || p.id === 'pix'; }).map(function (p) {
       var on = p.id === pagamento;
       return '<button type="button" data-pay="' + p.id + '" aria-pressed="' + on + '" style="font-family: inherit; cursor: pointer; text-align: left; border: 2px solid ' + (on ? '#F47B20' : '#E4EDF6') + '; background: ' + (on ? '#FFF1E6' : '#FFFFFF') + '; color: #0F1B2D; border-radius: 14px; padding: 12px 14px; min-height: 64px; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">' + p.label + '</span><span style="font-size: 13px; color: #55657A">' + p.sub + '</span></button>';
     }).join('');
@@ -645,7 +649,7 @@
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
     return !!(NIVER.ativo && m && v && +m[2] === dataDaViagem(v).getMonth() + 1);
   }
-  function niverTexto(nome) { return '🎂 ' + (nome ? nome + ' faz' : 'Você faz') + ' aniversário no mês do passeio: ' + NIVER_PCT + '% de desconto, já aplicado no valor!'; }
+  function niverTexto(nome) { return '🎂 ' + (nome ? nome + ' faz' : 'Você faz') + ' aniversário no mês do passeio: ' + NIVER_PCT + '% de desconto no Pix, já aplicado no valor!'; }
   function syncNiver() {
     var on = !!viagemAtual && niverNoMes($('bk-nasc').value, viagemAtual);
     $('bk-niver').hidden = !on;
@@ -670,6 +674,7 @@
   }
 
   function updateSummary() {
+    if (soPix()) { pagamento = 'pix'; parcelas = 1; }
     $('bk-parc-wrap').hidden = pagamento !== 'credito';
     precoChips();
     var economia = precosDaReserva().reduce(function (s, p) { return s + (p.niver ? p.cheio - p.valor : 0); }, 0);
@@ -695,7 +700,7 @@
     if (avisoTotal) {
       var dias = diasAteViagem(viagemAtual);
       avisoTotal.hidden = !soTotal;
-      avisoTotal.textContent = soTotal ? (dias <= 0 ? 'A viagem é hoje' : 'Faltam ' + dias + (dias === 1 ? ' dia' : ' dias') + ' para a viagem') + ': o pagamento é do valor total, à vista no Pix ou no cartão (sem a opção de sinal).' : '';
+      avisoTotal.textContent = soTotal ? (dias <= 0 ? 'A viagem é hoje' : 'Faltam ' + dias + (dias === 1 ? ' dia' : ' dias') + ' para a viagem') + ': o pagamento é do valor total' + (soPix() ? ', no Pix' : ', à vista no Pix ou no cartão') + ' (sem a opção de sinal).' : '';
     }
     $('bk-sinal-terms').textContent = brl(total() / 2);
     renderPays();
