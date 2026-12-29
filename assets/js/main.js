@@ -488,6 +488,8 @@
     if (cri.aviso) partes.push(cri.aviso);
     return partes.filter(Boolean).join(' ') + ' A idade conta no dia do passeio.';
   }
+  // lugares no ônibus que a reserva usa: criança de colo (isenta) não ocupa
+  function lugaresDaReserva() { return precosDaReserva().filter(function (p, i) { return i === 0 || !p.colo; }).length; }
   function precosDaReserva() {
     var v = viagemAtual; if (!v) return [];
     var lista = [comNiver(aplicaTipo(v, { valor: v.valor, rotulo: 'contratante' }, $('bk-tipo').value), $('bk-nasc').value, v)];
@@ -1071,11 +1073,11 @@
     });
     if (!pagamento) miss.push('forma de pagamento');
     if (!f.ok) miss.push('aceite das condições');
-    var lugares = vagasRestantes(viagemAtual);
-    if (lugares === 0 || (lugares != null && pax > lugares)) {
+    var lugares = vagasRestantes(viagemAtual), precisa = lugaresDaReserva();
+    if (lugares === 0 || (lugares != null && precisa > lugares)) {
       $('bk-error').textContent = lugares === 0
         ? 'Esta viagem acabou de esgotar. Fale com a Bora Ali no WhatsApp para entrar na lista de espera.'
-        : 'Não há lugares suficientes nesta data para ' + pax + ' passageiros. Diminua o número de acompanhantes ou fale com a Bora Ali no WhatsApp.';
+        : 'Não há lugares suficientes nesta data para ' + precisa + ' passageiros. Diminua o número de acompanhantes ou fale com a Bora Ali no WhatsApp.';
       $('bk-error').hidden = false;
       $('bk-error').scrollIntoView({ block: 'center', behavior: 'smooth' });
       return;
@@ -1206,7 +1208,7 @@
       tentar()
         .catch(function (e) { if (e && e.esgotado) throw e; return new Promise(function (ok) { setTimeout(ok, 4000); }).then(tentar); })
         .then(function (d) {
-          ocupadas[v.id] = (ocupadas[v.id] || 0) + pax;
+          ocupadas[v.id] = (ocupadas[v.id] || 0) + precisa;
           situacaoEnvio('ok');
           atualizaSinal({ link: d.link || '', prazo: d.prazo ? new Date(d.prazo) : null, k: d.k || '' });
         })
@@ -2035,11 +2037,12 @@
   function lerJson(url) {
     return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
   }
-  var ocupCrm = {}, ocupPlanilha = {}, agendaDoCrm = false;
+  // A planilha conta também as crianças de colo; o CRM diz quantas são (colo) para descontar.
+  var ocupCrm = {}, ocupPlanilha = {}, coloCrm = {}, agendaDoCrm = false;
   function juntarOcupadas() {
     var juntas = {};
-    [ocupCrm, ocupPlanilha].forEach(function (o) {
-      Object.keys(o || {}).forEach(function (k) { juntas[k] = Math.max(juntas[k] || 0, +o[k] || 0); });
+    Object.keys(ocupCrm).concat(Object.keys(ocupPlanilha)).forEach(function (k) {
+      juntas[k] = Math.max(+ocupCrm[k] || 0, (+ocupPlanilha[k] || 0) - (+coloCrm[k] || 0));
     });
     ocupadas = juntas;
   }
@@ -2049,7 +2052,7 @@
     if (AGENDA_CRM) lerJson(AGENDA_CRM).then(function (d) {
       if (!d || !d.ok || !d.viagens || !d.viagens.length) return;
       agendaDoCrm = true;
-      ocupCrm = d.ocupadas || {};
+      ocupCrm = d.ocupadas || {}; coloCrm = d.colo || {};
       aplicarAgenda(d);
     });
     // a planilha só completa as vagas (ou vira a agenda, se o CRM não responder)
