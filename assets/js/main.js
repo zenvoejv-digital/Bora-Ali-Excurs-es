@@ -354,7 +354,7 @@
   function naLoja() { return MODO_LOJA && $('bk-origem') && $('bk-origem').value === 'loja'; }
   var quitar = false;
   function valorAgora() { return quitar ? total() : total() / 2; }
-  // faltando 10 dias ou menos para a viagem: sem sinal, só o valor total (Pix à vista ou cartão)
+  // faltando 10 dias ou menos para a viagem: sem sinal, só o valor total, e no site somente no Pix
   var DIAS_SO_TOTAL = 10;
   function diasAteViagem(v) {
     if (!v) return null;
@@ -363,6 +363,7 @@
     return Math.round((d - hoje) / 86400000);
   }
   function soValorTotal(v) { var n = diasAteViagem(v); return n != null && n <= DIAS_SO_TOTAL; }
+  if ($('bk-origem')) $('bk-origem').addEventListener('change', function () { if (viagemAtual) updateSummary(); });
   document.querySelectorAll('input[name="bk-quanto"]').forEach(function (r) {
     r.addEventListener('change', function () { quitar = soValorTotal(viagemAtual) || (this.value === 'total' && this.checked); updateSummary(); });
   });
@@ -517,10 +518,13 @@
   }
 
   // desconto de aniversariante (contratante ou acompanhante): a reserva é paga somente no Pix
-  function soPix() { return precosDaReserva().some(function (p) { return p.niver; }); }
+  function temNiver() { return precosDaReserva().some(function (p) { return p.niver; }); }
+  // viagem a 10 dias ou menos também é só Pix à vista (na loja física a equipe recebe de qualquer forma)
+  function soPix() { return temNiver() || (soValorTotal(viagemAtual) && !naLoja()); }
   function renderPays() {
     var travado = soPix();
     $('bk-so-pix').hidden = !travado;
+    $('bk-so-pix').textContent = temNiver() ? '🎂 Com o desconto de aniversariante, o pagamento desta reserva é somente no Pix.' : 'Faltando 10 dias ou menos para a viagem, o pagamento é somente no Pix, à vista.';
     $('bk-pays').innerHTML = PAGAMENTOS.filter(function (p) { return !travado || p.id === 'pix'; }).map(function (p) {
       var on = p.id === pagamento;
       return '<button type="button" data-pay="' + p.id + '" aria-pressed="' + on + '" style="font-family: inherit; cursor: pointer; text-align: left; border: 2px solid ' + (on ? '#F47B20' : '#E4EDF6') + '; background: ' + (on ? '#FFF1E6' : '#FFFFFF') + '; color: #0F1B2D; border-radius: 14px; padding: 12px 14px; min-height: 64px; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 15px">' + p.label + '</span><span style="font-size: 13px; color: #55657A">' + p.sub + '</span></button>';
@@ -702,7 +706,7 @@
     if (avisoTotal) {
       var dias = diasAteViagem(viagemAtual);
       avisoTotal.hidden = !soTotal;
-      avisoTotal.textContent = soTotal ? (dias <= 0 ? 'A viagem é hoje' : 'Faltam ' + dias + (dias === 1 ? ' dia' : ' dias') + ' para a viagem') + ': o pagamento é do valor total' + (soPix() ? ', no Pix' : ', à vista no Pix ou no cartão') + ' (sem a opção de sinal).' : '';
+      avisoTotal.textContent = soTotal ? (dias <= 0 ? 'A viagem é hoje' : 'Faltam ' + dias + (dias === 1 ? ' dia' : ' dias') + ' para a viagem') + ': o pagamento é do valor total' + (soPix() ? ', à vista, somente no Pix' : ', à vista no Pix ou no cartão') + ' (sem a opção de sinal).' : '';
     }
     $('bk-sinal-terms').textContent = brl(total() / 2);
     renderPays();
